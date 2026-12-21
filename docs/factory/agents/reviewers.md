@@ -34,6 +34,11 @@ For `TEXT`: each sentence of `pr.md` that is not so, and what is.
 ## Notes
 
 What the pull request's reviewer should know and the builder need not act on.
+
+## Challenges
+
+A rule, accepted decision or boundary that a better design would change, as [`job.md`](job.md) says,
+or `None.` The developer decides; the builder does not act on it.
 ```
 
 `CHANGES` is for what must be fixed inside the issue's scope. Two things are always findings:
@@ -118,6 +123,11 @@ know. To count as a finding it must:
 - leave behaviour, the contract and stored data as they are;
 - fit in one round, in a diff a person can still review;
 - agree with the accepted architecture decisions and the nearest `AGENTS.md`.
+
+A simplification those rules forbid is no finding, but it may be the strongest thing you saw: when the
+decision or the boundary is what makes the code hard, challenge it, with the design it would allow
+drawn against this branch. That a decision was accepted says it was right then; whether it is right
+now is yours to ask.
 
 Anything else worth doing is a note, with the architecture decision it would reopen if there is one. `CHANGES` whenever
 there is a finding. Many small changes have none: answer `PASS`.

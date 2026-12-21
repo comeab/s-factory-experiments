@@ -47,8 +47,12 @@ nothing else of it: the gate refuses any other change to a record.
 
 Name new code by the glossary's terms. A term the change brings that the glossary lacks gets a row in
 it, in the same commit. Before finishing, `node scripts/factory/knowledge.mjs imports <worktree>` lists
-any import you added that the boundaries forbid: the gate fails the branch for it. The boundaries and
-the lessons are not yours to change.
+any import you added that the boundaries forbid: the gate fails the branch for it. The lessons are not
+yours to change, and neither are the boundaries, except as an approved `adr.md` says: then change the
+rows it names, in the commit that adds the record, and nothing else of the file.
+
+A rule that turns out to stand in the way while you build is challenged as [`job.md`](job.md) says,
+under `## Challenges` in `build.md`: build within it, unless the plan's approved record changed it.
 
 A commit that changes behaviour changes the item's spec with it, by `docs/specs/README.md`.
 `node scripts/factory/check-specs.mjs --changed` lists the requirements whose tests you touched: read each, and
@@ -81,6 +85,10 @@ or the evidence that it is wrong.
 ## Evidence
 
 Each criterion, the test that proves it, the command you ran and its result.
+
+## Challenges
+
+A rule that stood in the way of a better design, or `None.`
 ```
 
 `pr.md`, in the job folder itself and brought up to date each round: the pull request's title on the

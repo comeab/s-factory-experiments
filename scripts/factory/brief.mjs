@@ -120,6 +120,36 @@ function tryIt(job, checks, here) {
 }
 
 /**
+ * The rules the agents challenged: an accepted decision, a boundary or a rule of the project that a
+ * better design would change. A rule holds until a person changes it, so each waits for the developer
+ * here, from the plan and from each reviewer's latest word.
+ */
+function challenges(job, read) {
+  const latest = (name) => {
+    for (let round = job.round; round > 0; round -= 1) {
+      const text = section(read(`round-${round}/review-${name}.md`) ?? "", "Challenges");
+      if (text && text !== "None.") return text;
+    }
+    return null;
+  };
+  const planned = section(read("plan.md") ?? "", "Challenges");
+  const parts = [
+    ...(planned && planned !== "None." ? ["**From the plan:**", planned] : []),
+    ...Object.keys(job.reviewers ?? {})
+      .map((name) => [name, latest(name)])
+      .filter(([, text]) => text)
+      .flatMap(([name, text]) => [`**From the ${name} review:**`, text]),
+  ];
+  return parts.length > 0
+    ? [
+        "## Rules challenged",
+        "Each holds until you change it: approve a decision record that replaces it, edit the rule, or leave it.",
+        ...parts,
+      ]
+    : [];
+}
+
+/**
  * The design, for the reviewer: whether the developer approved it before the build, and where the
  * branch left it. The diagrams are on the job's Design page, and `job design` prints them.
  */
@@ -162,6 +192,7 @@ export function brief(job, read, { files = null, checks = [], here = false, toke
       : ["## The criteria", "Not verified yet."]),
     ...(why ? ["## Why this risk", why] : []),
     ...design(job, designs),
+    ...challenges(job, read),
     ...rounds(job, read),
     ...forTheReviewer(job, read),
     ...(touched ? ["## Requirements this change touches", touched] : []),

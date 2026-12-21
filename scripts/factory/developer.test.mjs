@@ -441,4 +441,19 @@ test("the branch's design comes from its diff and its imports, and the drift fro
   assert.match(text, /## The design\n\nThe developer approved the planned design before the build \(the issue asks for it\)\./);
   assert.match(text, /`src\/pay\/retry\.ts` is new, and the plan did not draw it\./);
   assert.doesNotMatch(brief(job, () => null), /## The design/);
+
+  // A rule an agent challenged waits for the developer in the brief, from the plan and the reviews.
+  const challenged = brief({ ...job, round: 2, reviewers: { architecture: "opus", code: "opus" } }, (file) =>
+    ({
+      "plan.md": "PLAN: READY\n\n## Challenges\n\nADR-0003 keeps carts in the browser; the server would serve both devices.\n",
+      "round-1/review-architecture.md": "VERDICT: PASS\n\n## Challenges\n\n`web/** may not import shared/**` forces a copy of the money type.\n",
+      "round-2/review-code.md": "VERDICT: PASS\n\n## Challenges\n\nNone.\n",
+    })[file] ?? null,
+  );
+  assert.match(
+    challenged,
+    /## Rules challenged\n\nEach holds until you change it[^\n]*\n\n\*\*From the plan:\*\*\n\nADR-0003 keeps carts[^\n]*\n\n\*\*From the architecture review:\*\*\n\n`web\/\*\* may not import/,
+  );
+  assert.doesNotMatch(challenged, /From the code review:\*\*\n\nNone/);
+  assert.doesNotMatch(brief(job, () => null), /## Rules challenged/);
 });

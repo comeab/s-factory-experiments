@@ -18,6 +18,13 @@ and, once they exist, the worktree, the branch and the round.
   [`knowledge.md`](../knowledge.md) says. `node scripts/factory/knowledge.mjs` lists them; `knowledge.mjs
   adrs` the accepted decisions, which hold like the rules. A field left out is a file the project does
   not keep.
+- **A rule can be challenged.** The rules, the accepted decisions and the boundaries hold until a person
+  changes them, and every one of them may be wrong, or outgrown. When one stands between the change and a
+  clearly better design (simpler, safer, or cheaper to change next time), neither break it nor follow it
+  in silence: follow it, and write the case under `## Challenges` in your file. Name the rule and where
+  it is written, the better design, what it gains and what it costs, what else would have to change, and
+  the decision record that would replace it. "Better" is shown, in this code, not argued from taste. The
+  developer reads every challenge in the review brief, and decides.
 - **Tests that need a service**, such as a database, get it from `services` in `factory.config.mjs`:
   `node scripts/factory/services.mjs <test command>` starts it for the command and removes it afterwards.
   "Skipped" is not a result.

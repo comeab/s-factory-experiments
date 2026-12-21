@@ -88,12 +88,22 @@ technical one, and every criterion is proved by a task.
 The design keeps to the boundaries: an arrow they forbid is a design the gate will refuse. Name new
 code by the glossary's terms.
 
+**A rule in the way.** When an accepted decision, a boundary or a rule stands between the issue and a
+clearly better design, choose by its reach:
+
+- The better design is within this change, and worth the developer's time now: draft `adr.md`
+  superseding the decision, or changing the boundary, as below, and draw the design you propose. The
+  developer approves both, or sends the plan back to keep the rule.
+- It reaches beyond this change: plan within the rule, and write the case under `## Challenges` in
+  `plan.md`, as [`job.md`](job.md) says, for a later issue.
+
 **A decision that lasts.** When the plan makes a choice that outlives the change, such as a new store
 or service, a new dependency between modules, a public format or interface, or one that replaces an
 accepted decision, write it as `adr.md` in the job folder, in the format of
 [`knowledge.md`](../knowledge.md), `Status: Accepted`, with the issue it comes from. The job then waits
 with its design for the developer, who approves both or sends them back; the builder commits it as the
-next record. Name in it the record it supersedes, if any. With no `knowledge.adrs`, answer `BLOCKED`
+next record. Name in it the record it supersedes, if any, and
+each boundary it adds, removes or loosens. With no `knowledge.adrs`, answer `BLOCKED`
 instead, as below.
 
 Answer `BLOCKED` when the work needs a business answer that neither the sources nor a decision give, or

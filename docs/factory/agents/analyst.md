@@ -45,6 +45,10 @@ One the developer rejected is not proposed again, unless this job shows what the
 foresee: then say so, and why. One accepted and not yet applied is a reason to say how much it cost
 here.
 
+The factory's own procedures and scripts are rules like any other: a lesson may say one of them is
+wrong. Read the `## Challenges` of the job's files too: one the developer did not act on, that came
+back in a later job, is worth a lesson.
+
 A lesson holds for the next job too, and changes what an agent or a script does. Prefer a check a
 script can make to another sentence in a procedure. What the procedure already says clearly is not a
 lesson: say instead why it was not followed. `LESSONS: 0` is a good answer.

@@ -58,6 +58,20 @@ status, to `Superseded by ADR-0009`. The gate refuses any other change to an exi
 An accepted record that names an issue makes that issue stale for the sync; any other is told as
 having moved since.
 
+### Challenging a decision, or any rule
+
+An accepted record, a boundary, a rule of `rules`: each holds until a person changes it, and none is
+beyond question. An agent that finds one standing between the change and a clearly better design
+follows it, and writes the case under `## Challenges`: the rule, the better design, what it gains and
+costs, what else changes, and the record that would replace it. The review brief gathers every
+challenge under "Rules challenged" for the developer.
+
+When the better design belongs in the change itself, the planner drafts the record that supersedes the
+old one, or changes the boundary, and draws the design it allows. The developer approves both with the
+design, or sends the plan back to keep the rule. Approved, the branch adds the record, marks the old
+one superseded, and may change the boundaries the record names; the reviewers read that change as
+part of the branch.
+
 ## `glossary`: the product's terms
 
 One Markdown table, a row per term:

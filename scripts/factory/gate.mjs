@@ -28,10 +28,12 @@ const TAIL = 60;
  * What judges a branch, and what instructs the agents (`protected`). A branch that changes one of
  * these cannot be judged by it, so that work is a person's.
  */
-export const protectedPaths = (paths) => {
-  // The boundaries judge a branch's imports, and the lessons are the developer's decisions.
+export const protectedPaths = (paths, { recordApproved = false } = {}) => {
+  // The boundaries judge a branch's imports, and the lessons are the developer's decisions. A rule may
+  // be challenged, though: a branch whose decision record the developer approved with its design may
+  // change the boundaries that record changes. The reviewers read that change like any other.
   const { boundaries, lessons } = knowledge();
-  const exact = [boundaries, lessons].filter(Boolean);
+  const exact = [recordApproved ? null : boundaries, lessons].filter(Boolean);
   return paths.filter(
     (path) => config().protected.some((prefix) => path.startsWith(prefix)) || exact.includes(path),
   );
@@ -176,9 +178,11 @@ async function gate(issue) {
       .split("\n")
       .filter((line) => /^[+-](?![+-]{2} )/.test(line))
       .map((line) => line.slice(1));
-  const guarded = [...protectedPaths(paths), ...rewrittenAdrs(changes, linesOf)];
+  const drafted = existsSync(join(job.folder, "adr.md"));
+  const recordApproved = drafted && Boolean(job.designApproved);
+  const guarded = [...protectedPaths(paths, { recordApproved }), ...rewrittenAdrs(changes, linesOf)];
   const broken = (await brokenIn(worktree)).map((one) => brokenLine(one));
-  const unrecorded = recordMissing(existsSync(join(job.folder, "adr.md")), changes);
+  const unrecorded = recordMissing(drafted, changes);
 
   const { touched, removed } = touchedBy(
     requirementsOf(snapshot(worktree, "HEAD")),

@@ -145,10 +145,10 @@ test("the gate finds the imports a branch adds that break a boundary, and only t
 });
 
 test("the boundaries and the lessons are no branch's to change, and the gate fails on a broken import", () => {
-  assert.deepEqual(protectedPaths(["docs/boundaries.md", "docs/factory-lessons.md", "docs/glossary.md", "docs/adr/0009-x.md"]), [
-    "docs/boundaries.md",
-    "docs/factory-lessons.md",
-  ]);
+  const changed = ["docs/boundaries.md", "docs/factory-lessons.md", "docs/glossary.md", "docs/adr/0009-x.md"];
+  assert.deepEqual(protectedPaths(changed), ["docs/boundaries.md", "docs/factory-lessons.md"]);
+  // A rule can be challenged: once the developer approved the record that changes it, the branch may.
+  assert.deepEqual(protectedPaths(changed, { recordApproved: true }), ["docs/factory-lessons.md"]);
   const clean = { commit: "c", surfaces: [], conflicts: [], guarded: [], tests: [], results: [] };
   assert.ok(report(clean).startsWith("GATE: PASS"));
   const broken = report({ ...clean, broken: ["`web/a.ts:1` imports `api/b.ts`"] });

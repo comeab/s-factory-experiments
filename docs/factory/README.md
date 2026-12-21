@@ -89,6 +89,11 @@ factory is adopted ([`knowledge.md`](knowledge.md) has their formats):
   record, and the job waits with its design for the developer to approve both; the builder commits it
   as the next record, and the gate fails a branch that leaves it out or rewrites an accepted one. An
   accepted record that names an open issue makes the sync read that issue again.
+- **Every rule can be challenged.** The decisions, the boundaries and the rules hold until a person
+  changes them. An agent that finds one in the way of a clearly better design follows it and makes the
+  case; the review brief lists each under "Rules challenged" for the developer. When the better design
+  belongs in the change, the planner drafts the record that replaces the rule, and the developer
+  approves it with the design, or keeps the rule.
 - **The glossary.** The product's terms, what each means and what the code calls it, so that the
   requirements, the issues and the code say the same thing. The code review finds a second name for
   one concept.
