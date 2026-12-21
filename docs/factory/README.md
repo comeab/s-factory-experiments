@@ -98,6 +98,12 @@ so does `node scripts/factory/dashboard.mjs`.
 
 What it does for the developer beyond the board:
 
+- **It shows what the agents are doing.** A running job's page lists each agent of its stage, with its
+  latest steps: the files it reads and changes, the commands it runs and whether they failed, and what it
+  says. Its card says the latest. An agent looks stuck, on its card and its page, when it took no step for
+  five minutes, ran one step that long, did the same step three times in its last eight, or failed three
+  of its last five. It comes from the transcripts Claude Code keeps of each agent, so a run in GitHub
+  Copilot shows none.
 - **It tells them.** The tab's title and icon count the jobs that wait on them. With "Notify me" in the
   header, the browser says when a job asks or stops, a pull request is ready, conflicts or has comments, a
   test found bugs, or a change is delivered: only while the page is in the background, and a click opens
@@ -314,6 +320,7 @@ last the whole run.
 | What every agent shares | [`job.md`](agents/job.md) |
 | The agents | [`intake`](agents/intake.md), [`planner`](agents/planner.md), [`builder`](agents/builder.md), [`reviewers`](agents/reviewers.md), [`verifier`](agents/verifier.md), [`analyst`](agents/analyst.md), [`tester`](agents/tester.md), [`sync`](agents/sync.md), [`formalizer`](agents/formalizer.md), [`formal checker`](agents/formal-checker.md) |
 | Tokens, and the numbers of a job | `scripts/factory/tokens.mjs`, `scripts/factory/numbers.mjs` |
+| What a running job's agents are doing | `scripts/factory/activity.mjs`, `scripts/factory/dashboard/activity.js` |
 | Jobs, texts and worktrees, ignored by Git | `.factory/` in the main checkout |
 
 The agents run in Claude Code, from `.claude/`, or in GitHub Copilot, from `.github/agents/` and

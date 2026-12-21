@@ -4,6 +4,7 @@
 //
 // A few jobs stand still, waiting on the developer or finished; the others move along the line every
 // few seconds and start again, so a theme's floor can be watched at work.
+import { signalOf } from "./activity.mjs";
 import { byStage } from "./numbers.mjs";
 import { controlsFor, stoppedIn } from "./pipeline.mjs";
 
@@ -43,6 +44,7 @@ function job(issue, title, fields) {
     served: null,
     rounds: [],
     request: null,
+    activity: [],
     ...fields,
   };
   return {
@@ -74,6 +76,107 @@ function history(stages, now, ago, every = 9 * MINUTE) {
   }));
 }
 
+// ---- What the agents of a moving job are doing -------------------------------------------------
+
+/** The files each moving job works on: the main one, a second, and its test. */
+const FILES = {
+  141: ["src/invoices/export.ts", "src/invoices/csv.ts", "tests/invoices/export.test.ts"],
+  152: ["src/settings/SettingsPage.tsx", "src/settings/theme.css", "tests/settings/theme.test.ts"],
+  158: ["src/auth/rate-limit.ts", "src/auth/routes.ts", "tests/auth/rate-limit.test.ts"],
+};
+
+const step = (kind, text, error = null) => ({ kind, text, error });
+const SCRIPTS = {
+  intake: ([main]) => [
+    step("read", "issue.md"),
+    step("search", `"${main.split("/")[1]}" in docs/specs`),
+    step("read", "docs/desired/requirements.md"),
+    step("say", "Every criterion can be tested as written. It touches one module and no stored data."),
+    step("write", "intake.md"),
+  ],
+  planner: ([main, second, test]) => [
+    step("read", "intake.md"),
+    step("read", main),
+    step("search", `"export function" in ${second}`),
+    step("read", test),
+    step("say", "Each criterion maps to one function and one test; no migration."),
+    step("write", "plan.md"),
+  ],
+  builder: ([main, second, test]) => [
+    step("read", "plan.md"),
+    step("read", main),
+    step("edit", main),
+    step("edit", second),
+    step("write", test),
+    step("run", `npm test -- ${test}`, "1 failed: expected a header row"),
+    step("edit", main),
+    step("run", `npm test -- ${test}`),
+    step("run", "npm run lint"),
+    step("run", 'git commit -am "Build round"'),
+    step("write", "build.md"),
+  ],
+  reviewer: ([main, second, test]) => [
+    step("run", "git diff origin/main...HEAD --stat"),
+    step("read", main),
+    step("read", second),
+    step("read", test),
+    step("say", "The change does what the plan says; nothing to send back."),
+    step("write", "review.md"),
+  ],
+  // The demo's stuck agent: it runs the same failing test again and again.
+  looping: ([main, , test]) => [
+    step("read", main),
+    step("run", `npm test -- ${test}`, "Timeout: the limiter never resets"),
+    step("read", main),
+    step("run", `npm test -- ${test}`, "Timeout: the limiter never resets"),
+    step("run", `npm test -- ${test}`, "Timeout: the limiter never resets"),
+    step("run", `npm test -- ${test}`, "Timeout: the limiter never resets"),
+  ],
+  verifier: ([main, , test]) => [
+    step("read", "plan.md"),
+    step("read", "round-2/checks.md"),
+    step("run", `npm test -- ${test}`),
+    step("read", main),
+    step("say", "Each criterion has its evidence."),
+    step("write", "handover.md"),
+  ],
+  tester: () => [
+    step("fetch", "https://test.example.com/settings"),
+    step("use", "browser: switch the theme to dark"),
+    step("say", "The settings page follows the system theme, and keeps the choice."),
+    step("write", "test.md"),
+  ],
+  analyst: () => [step("read", "numbers.md"), step("read", "round-1/review-code.md"), step("write", "performance.md")],
+};
+const AGENTS = { intake: "intake", plan: "planner", build: "builder", verify: "verifier", test: "tester", analysis: "analyst" };
+
+/**
+ * What a moving job's agents do in the stage it is in: one more step a second, from `start`. A
+ * reviewer whose verdict is in has finished.
+ */
+function demoActivity({ issue, stage, round: number, rounds }, start, now) {
+  const files = FILES[issue];
+  const pending = rounds.at(-1)?.reviews ?? {};
+  const agents =
+    stage === "review"
+      ? Object.entries(pending).map(([lens, verdict]) => [`reviewer-${lens}`, verdict !== null])
+      : AGENTS[stage]
+        ? [[AGENTS[stage], false]]
+        : [];
+  return agents.map(([agent, done]) => {
+    const looping = issue === 158 && agent === "reviewer-security";
+    const script = SCRIPTS[looping ? "looping" : agent.startsWith("reviewer-") ? "reviewer" : agent](files);
+    const shown = done || looping ? script.length : Math.min(script.length - 1, 2 + Math.floor((now - start) / 1000));
+    const steps = script.slice(0, shown).map((one, index) => ({
+      ...one,
+      at: new Date(start + index * 900).toISOString(),
+      running: !done && index === shown - 1 && one.kind !== "say" && !one.error,
+    }));
+    const made = { agent, round: number, started: new Date(start).toISOString(), updated: steps.at(-1)?.at, finished: done, steps };
+    return { ...made, count: steps.length, signal: signalOf(made, now) };
+  });
+}
+
 /**
  * A job that moves: each step is [stage, round, rounds so far], and it takes the step that `now`
  * has reached, `offset` steps into its loop.
@@ -90,7 +193,9 @@ function moving(issue, title, steps, now, offset, more = {}) {
     at: new Date(stepStart - (at - index) * STEP_MS).toISOString(),
   }));
   const [stage, number, rounds] = passed.at(-1);
+  const activity = demoActivity({ issue, stage, round: number, rounds }, stepStart, now);
   return job(issue, title, {
+    activity,
     stage,
     round: number,
     rounds,

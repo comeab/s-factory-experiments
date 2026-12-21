@@ -1,10 +1,11 @@
 // What a job's agents cost, counted from the transcripts Claude Code keeps of them. That format is
 // Claude Code's own and may change: whatever cannot be read is left out, and never stops a job.
+// activity.mjs reads the same transcripts for what each agent is doing now.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const transcripts = () => {
+export const transcripts = () => {
   const projects = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects");
   const list = (folder) => (existsSync(folder) ? readdirSync(folder) : []);
   return list(projects).flatMap((project) =>

@@ -1,4 +1,5 @@
 // The dashboard's page: the board at #board, a job at #<issue>, one of its files at #<issue>/<path>.
+import { activityView, nowLine } from "./activity.js";
 import { faceFor } from "./crew.js";
 import { chip, el, inlineNodes, link, markdown, TONES, words } from "./dom.js";
 import {
@@ -551,6 +552,7 @@ function card(job) {
           ? `Last: ${job.why ?? "started"}.`
           : status(job),
       ),
+      nowLine(job),
       questionBlock(job),
       answerForm(job),
       controls(job, false),
@@ -727,6 +729,7 @@ async function jobPage(job, wanted) {
       ),
       line(job),
       el("p", { className: "status" }, status(job)),
+      activityView(job, duration),
       questionBlock(job),
       answerForm(job),
       controls(job),

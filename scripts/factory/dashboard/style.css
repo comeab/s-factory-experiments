@@ -1255,3 +1255,80 @@ button.notify:disabled {
 .chart-tip strong {
   font: var(--text-label);
 }
+
+/* What the agents are doing: a line on a running card, and each agent's steps on the job's page. */
+.card .now {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--text-secondary);
+  font: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+.stuck {
+  padding: var(--space-05) var(--space-1);
+  border-left: 3px solid var(--status-warning-border);
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+}
+.activity {
+  max-width: 64rem;
+  margin: var(--space-2) 0;
+}
+.activity .agent {
+  margin-top: var(--space-15);
+  padding: var(--space-1) var(--space-15);
+  border: var(--border-width-hairline) solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+.activity h4,
+.activity summary {
+  margin: 0;
+  font: var(--text-body);
+}
+.activity summary {
+  cursor: pointer;
+}
+.steps {
+  display: grid;
+  gap: var(--space-05);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: grid;
+  grid-template-columns: 5.5rem 6rem minmax(0, 1fr);
+  gap: var(--space-1);
+  align-items: baseline;
+}
+.steps time {
+  color: var(--text-secondary);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+.steps .verb {
+  font: var(--text-label);
+}
+.steps .what {
+  overflow-wrap: anywhere;
+}
+.steps .running .verb::after {
+  content: " …";
+}
+.steps .error {
+  grid-column: 3;
+  color: var(--status-danger-fg);
+  font: var(--text-caption);
+}
+@media (max-width: 40rem) {
+  .steps li {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+  .steps .what,
+  .steps .error {
+    grid-column: 1 / -1;
+  }
+}

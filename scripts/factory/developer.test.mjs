@@ -1,7 +1,11 @@
 // What the dashboard does for the developer beyond the board: questions as choices, notifications,
 // the review brief, and the numbers of the line.
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { activityOf, QUIET_MS, signalOf, stepsIn } from "./activity.mjs";
 import { brief } from "./brief.mjs";
 import { iconFor, needsYou, newsBetween } from "./dashboard/notify.js";
 import { choose, chooseRecommended, chosen, offersChoices, questionsIn } from "./dashboard/questions.js";
@@ -232,4 +236,89 @@ test("the trends count each week, the time to a pull request without waits, and 
     ],
     rounds: 1.5,
   });
+});
+
+// ---- What the agents are doing -----------------------------------------------------------------
+
+const ROOT = "/work/.factory/worktrees/7";
+const line = (type, at, content, more = {}) =>
+  JSON.stringify({ type, timestamp: at, message: { role: type, content, ...more } });
+const use = (id, name, input) => ({ type: "tool_use", id, name, input });
+const result = (id, error) => ({ type: "tool_result", tool_use_id: id, content: error ?? "ok", is_error: Boolean(error) });
+const BUILDER = [
+  line("user", "2026-12-21T10:00:00Z", "Job folder: /work/.factory/jobs/7. You are `factory-builder`. Round: 2."),
+  line("assistant", "2026-12-21T10:00:05Z", [{ type: "thinking", thinking: "" }, { type: "text", text: "I start with the plan." }]),
+  line("assistant", "2026-12-21T10:00:06Z", [use("a", "Read", { file_path: `${ROOT}/src/letter.js` })]),
+  line("user", "2026-12-21T10:00:07Z", [result("a")]),
+  line("assistant", "2026-12-21T10:00:08Z", [use("b", "Bash", { command: "npm test\n  -- letter" })]),
+  line("user", "2026-12-21T10:00:20Z", [result("b", [{ type: "text", text: "1 failed" }])]),
+  line("assistant", "2026-12-21T10:00:21Z", [use("c", "Grep", { pattern: "print", path: `${ROOT}/src` })]),
+  "{\"type\":\"assistant\",", // a line still being written
+].join("\n");
+
+test("an agent's transcript reads as its steps: what it read, ran, searched and said, and what failed", () => {
+  const { started, updated, finished, steps } = stepsIn(BUILDER, [ROOT]);
+  assert.deepEqual([started, updated, finished], ["2026-12-21T10:00:00Z", "2026-12-21T10:00:21Z", false]);
+  assert.deepEqual(
+    steps.map(({ kind, text, running, error }) => [kind, text, running, error]),
+    [
+      ["say", "I start with the plan.", false, null],
+      ["read", "src/letter.js", false, null],
+      ["run", "npm test -- letter", false, "1 failed"],
+      ["search", '"print" in src', true, null],
+    ],
+  );
+  const ended = `${BUILDER}\n${line("assistant", "2026-12-21T10:01:00Z", [{ type: "text", text: "Built." }], { stop_reason: "end_turn" })}`;
+  const done = stepsIn(ended, [ROOT]);
+  assert.equal(done.finished, true);
+  assert.equal(done.steps.some((step) => step.running), false);
+});
+
+test("an agent looks stuck when it is quiet, loops, or fails step after step; never once it finished", () => {
+  const now = Date.parse("2026-12-21T10:30:00Z");
+  const at = (minutes) => new Date(now - minutes * 60_000).toISOString();
+  const step = (text, more = {}) => ({ at: at(1), kind: "run", text, running: false, error: null, ...more });
+  const agent = (steps, updated = at(1), finished = false) => ({ finished, updated, steps });
+  assert.equal(signalOf(agent([step("npm test")]), now), null);
+  assert.equal(signalOf(agent([step("a"), step("b", { running: true })], at(QUIET_MS / 60_000 + 2)), now).kind, "slow");
+  assert.equal(signalOf(agent([step("a")], at(12)), now).kind, "quiet");
+  assert.match(signalOf(agent([step("npm test"), step("x"), step("npm test"), step("npm test")]), now).text, /3 times in its last 4: npm test/);
+  const failing = ["a", "b", "c", "d"].map((text) => step(text, { error: "no" }));
+  assert.equal(signalOf(agent(failing), now).kind, "failing");
+  assert.equal(signalOf(agent([step("a")], at(60), true), now), null);
+});
+
+test("a running job's activity is its agents of the stage it is in, from their transcripts", () => {
+  const home = mkdtempSync(join(tmpdir(), "activity-"));
+  const before = process.env.CLAUDE_CONFIG_DIR;
+  process.env.CLAUDE_CONFIG_DIR = home;
+  try {
+    const folder = join(home, "projects/repo/session/subagents");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "agent-1.jsonl"), BUILDER);
+    writeFileSync(join(folder, "agent-1.meta.json"), JSON.stringify({ agentType: "factory-builder" }));
+    // Another job's agent, at the same time.
+    writeFileSync(join(folder, "agent-2.jsonl"), BUILDER.replace("jobs/7", "jobs/8"));
+    // Each was last written at its last step, whatever the clock of the machine says.
+    const written = new Date("2026-12-21T10:00:21Z");
+    for (const name of ["agent-1.jsonl", "agent-2.jsonl"]) utimesSync(join(folder, name), written, written);
+    const job = {
+      stage: "build",
+      folder: "/work/.factory/jobs/7",
+      worktree: ROOT,
+      history: [{ stage: "build", at: "2026-12-21T09:59:50Z" }],
+    };
+    const now = Date.parse("2026-12-21T10:00:30Z");
+    const [builder, ...others] = activityOf(job, { now });
+    assert.deepEqual(others, []);
+    assert.deepEqual([builder.agent, builder.round, builder.count, builder.signal], ["builder", 2, 4, null]);
+    assert.equal(builder.steps.at(-1).text, '"print" in src');
+    // A job that waits shows none, and neither does an agent of the stage before.
+    assert.deepEqual(activityOf({ ...job, stage: "needs-human" }, { now }), []);
+    assert.deepEqual(activityOf({ ...job, history: [{ stage: "review", at: "2026-12-21T10:05:00Z" }] }, { now }), []);
+  } finally {
+    if (before === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = before;
+    rmSync(home, { recursive: true });
+  }
 });

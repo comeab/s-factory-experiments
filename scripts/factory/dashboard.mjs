@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The factory's dashboard: its jobs, live, and the developer's answers to those that wait. An answer is
 // a file in the job's folder, and so is a request to pause, resume, run again or drop a job; `job next`
-// carries them out, so nothing here moves a job. From GitHub it only
+// carries them out, so nothing here moves a job. A running job shows what its agents are doing, from
+// the transcripts Claude Code keeps of them. From GitHub it only
 // reads the pull requests that wait for their review.
 //
 //   node scripts/factory/dashboard.mjs        http://127.0.0.1:4700, or FACTORY_PORT
@@ -13,6 +14,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { activityOf } from "./activity.mjs";
 import { brief, hasBrief } from "./brief.mjs";
 import { config } from "./config.mjs";
 import { hasEnvironment } from "./deployed.mjs";
@@ -177,6 +179,8 @@ export function summary(job, pull = pulls.get(job.url)) {
     again: job.resume ?? stoppedIn(job),
     tokens: job.tokens?.length > 0 ? total(job.tokens) : null,
     stages: byStage(job),
+    // What its agents are doing in the stage it is in, while it runs.
+    activity: activityOf(job, { roots: [REPO] }),
     // A merge the test environment runs, which the next run tests.
     served: job.served ?? (merge && environment.has.includes(merge) ? environment.commit : null),
     rounds,
