@@ -1,0 +1,174 @@
+/* Mission control: a dark room of consoles, green phosphor type, and a starfield behind the line.
+   It restyles the whole page through the names of tokens.css, and paints the floor of
+   scenes/floor.css. */
+@import url("/scenes/floor.css");
+
+@font-face {
+  font-family: "Share Tech Mono";
+  font-display: swap;
+  src: url("/vendor/@fontsource/share-tech-mono/files/share-tech-mono-latin-400-normal.woff2")
+    format("woff2");
+}
+
+:root[data-look="mission-control"] {
+  color-scheme: dark;
+  --font-display: "Share Tech Mono", ui-monospace, monospace;
+  --neutral-0: #e8f0ff;
+  --neutral-100: #16294a;
+  --neutral-200: #1d3358;
+  --neutral-300: #3b5b8f;
+  --neutral-700: #16294a;
+  --brand-50: #16294a;
+  --brand-500: #39ff88;
+  --accent-300: #39ff88;
+  --surface-page: #0b1426;
+  --surface-sunken: #11203a;
+  --surface-brand: #060c18;
+  --text-primary: #e8f0ff;
+  --text-secondary: #c6d4ee;
+  --text-muted: #9fb3d1;
+  --text-on-brand: #e8f0ff;
+  --text-link: #7dffb3;
+  --border-subtle: #1d3358;
+  --border-default: #5a78a8;
+  --border-strong: #9fb3d1;
+  --border-brand-accent: #39ff88;
+  --action-primary-bg: #39ff88;
+  --action-primary-bg-hover: #8dffbd;
+  --action-primary-fg: #04140b;
+  --action-secondary-bg: transparent;
+  --action-secondary-bg-hover: #16294a;
+  --action-secondary-border: #5a78a8;
+  --action-secondary-fg: #e8f0ff;
+  --status-neutral-bg: #16294a;
+  --status-neutral-fg: #c6d4ee;
+  --status-info-bg: #12263f;
+  --status-info-border: #5aa9ff;
+  --status-info-fg: #b8d9ff;
+  --status-success-bg: #0f2a1d;
+  --status-success-fg: #8dffbd;
+  --status-warning-bg: #2e2410;
+  --status-warning-border: #ffb000;
+  --status-warning-fg: #ffd37a;
+  --status-danger-bg: #331417;
+  --status-danger-fg: #ff9a9a;
+  --focus-shadow: 0 0 0 2px #0b1426, 0 0 0 4px #39ff88;
+
+  --floor-bg: #060c18;
+  --floor-panel: #11203a;
+  --floor-panel-fg: #39ff88;
+  --sign-bg: #11203a;
+  --sign-fg: #39ff88;
+  --belt-a: #1d3358;
+  --belt-b: #0b1426;
+  --belt-edge: #3b5b8f;
+  --crate-bg: linear-gradient(#ffffff, #b9c4d6);
+  --crate-fg: #0b1426;
+  --crate-border: 0;
+  --crate-shape: polygon(28% 0, 72% 0, 100% 100%, 0 100%);
+  --crate-font: var(--font-display);
+  --stamp-bg: #0b1426;
+  --stamp-fg: #ffb000;
+  --alarm: #ff4d4d;
+  --ask: #ffb000;
+  --bubble-edge: #e8f0ff;
+  --tip-bg: #11203a;
+  --ticker-bg: #060c18;
+  --ticker-fg: #39ff88;
+  --ticker-type: 400 0.9375rem / 1.25rem var(--font-display);
+  --floor-label: #9fb3d1;
+  --pallet-tint: rgb(255 77 77 / 0.14);
+  --scrap-bg: #16294a;
+  --scrap-edge: #3b5b8f;
+  --focus-ring: #39ff88;
+}
+:root[data-look="mission-control"] h1,
+[data-look="mission-control"] main h2,
+[data-look="mission-control"] .shift dd {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+:root[data-look="mission-control"] header {
+  border-bottom: 2px solid #39ff88;
+  box-shadow: 0 0 12px rgb(57 255 136 / 0.35);
+}
+[data-look="mission-control"] .shift .figure {
+  border: 1px solid #3b5b8f;
+  text-shadow: 0 0 6px rgb(57 255 136 / 0.5);
+}
+[data-look="mission-control"] .shift .figure.alarm {
+  border-color: #ff4d4d;
+  color: #ff9a9a;
+}
+[data-look="mission-control"] .station .sign,
+[data-look="mission-control"] .ticker {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 6px rgb(57 255 136 / 0.5);
+}
+/* A starfield. */
+[data-look="mission-control"] .floor {
+  background:
+    radial-gradient(1px 1px at 20px 30px, #fff 50%, transparent 51%) 0 0 / 97px 83px,
+    radial-gradient(1px 1px at 60px 70px, #c6d4ee 50%, transparent 51%) 0 0 / 131px 61px,
+    radial-gradient(1.5px 1.5px at 40px 10px, #fff 50%, transparent 51%) 0 0 / 173px 109px;
+}
+[data-look="mission-control"] .belt {
+  height: 6px;
+  margin-top: 8px;
+  border: 0;
+  background: repeating-linear-gradient(90deg, #39ff88 0 10px, transparent 10px 20px);
+  opacity: 0.6;
+}
+[data-look="mission-control"] .crate .box {
+  font-size: 0.6875rem;
+}
+[data-look="mission-control"] .station:not(.busy) .plume,
+[data-look="mission-control"] .station:not(.busy) .weld {
+  display: none;
+}
+[data-look="mission-control"] .busy .plume {
+  animation: plume 0.25s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: top;
+}
+@keyframes plume {
+  to {
+    transform: scaleY(1.15);
+  }
+}
+[data-look="mission-control"] .busy .weld {
+  animation: blink 0.5s steps(2, jump-none) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+[data-look="mission-control"] .lamp-wait .ascent,
+[data-look="mission-control"] .busy .ascent {
+  animation: ascent 3s ease-in infinite;
+}
+@keyframes ascent {
+  70% {
+    transform: translateY(-14px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-22px);
+    opacity: 0;
+  }
+}
+[data-look="mission-control"] .satellite {
+  transform-origin: 90px 80px;
+}
+[data-look="mission-control"] .busy .satellite {
+  animation: orbit 5s linear infinite;
+}
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}

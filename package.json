@@ -10,8 +10,14 @@
     "test": "node --test scripts/factory/*.test.mjs"
   },
   "dependencies": {
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
     "@fontsource/limelight": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1",
+    "@fontsource/racing-sans-one": "^5.3.1",
     "@fontsource/saira-stencil-one": "^5.3.1",
+    "@fontsource/share-tech-mono": "^5.3.1",
+    "@fontsource/special-elite": "^5.3.1",
     "lit-html": "^3.3.3"
   }
 }

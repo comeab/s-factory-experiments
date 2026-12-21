@@ -1,0 +1,132 @@
+/* The medieval guild: a stone hall on parchment, carved capitals, scrolls sealed in red wax, and
+   the forge glowing at the middle of the line. It restyles the whole page through the names of
+   tokens.css, and paints the floor of scenes/floor.css. */
+@import url("/scenes/floor.css");
+
+@font-face {
+  font-family: "Cinzel";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/vendor/@fontsource/cinzel/files/cinzel-latin-700-normal.woff2") format("woff2");
+}
+
+:root[data-look="guild"] {
+  --font-display: "Cinzel", "Trajan Pro", Georgia, serif;
+  --brand-50: #f4e9d0;
+  --brand-500: #9b1c1c;
+  --brand-600: #2b1d12;
+  --brand-700: #7a1515;
+  --accent-300: #c9a23a;
+  --surface-page: #f3e7c9;
+  --surface-sunken: #e6d6ae;
+  --surface-brand: #2b1d12;
+  --text-link: #7a1515;
+  --border-brand-accent: #c9a23a;
+  --action-primary-bg: #7a1515;
+  --action-primary-bg-hover: #5c0f0f;
+  --action-secondary-fg: #7a1515;
+  --focus-shadow: 0 0 0 2px #f3e7c9, 0 0 0 4px #9b1c1c;
+
+  --floor-bg: #b8ad99;
+  --floor-panel: #2b1d12;
+  --floor-panel-fg: #f3e7c9;
+  --sign-bg: #2b1d12;
+  --sign-fg: #e9cf7f;
+  --belt-a: #7a4b2a;
+  --belt-b: #6a3f22;
+  --belt-edge: #2b1d12;
+  --crate-bg: linear-gradient(90deg, #d9c088 0 6px, #efe0b9 6px calc(100% - 6px), #d9c088 calc(100% - 6px));
+  --crate-fg: #2b1d12;
+  --crate-border: 1px solid #2b1d12;
+  --crate-radius: 4px;
+  --crate-font: var(--font-display);
+  --stamp-bg: #9b1c1c;
+  --stamp-fg: #f3e7c9;
+  --alarm: #9b1c1c;
+  --ask: #c9a23a;
+  --ticker-bg: #2b1d12;
+  --ticker-fg: #e9cf7f;
+  --ticker-type: 700 0.9375rem / 1.5rem var(--font-display);
+  --floor-label: #2b1d12;
+  --pallet-tint: rgb(155 28 28 / 0.14);
+  --scrap-bg: #3a1d0c;
+  --scrap-edge: #ff7a1a;
+  --focus-ring: #9b1c1c;
+}
+:root[data-look="guild"] header {
+  border-bottom: 4px double #c9a23a;
+}
+[data-look="guild"] h1,
+[data-look="guild"] .shift dd,
+[data-look="guild"] .station .sign,
+[data-look="guild"] .tray h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+[data-look="guild"] .shift .figure {
+  border: 1px solid #c9a23a;
+}
+/* Ashlar walls behind the hall. */
+[data-look="guild"] .floor {
+  background:
+    linear-gradient(transparent 170px, #9e937f 170px),
+    linear-gradient(90deg, rgb(43 29 18 / 0.14) 1px, transparent 1px) 0 0 / 52px 26px,
+    linear-gradient(rgb(43 29 18 / 0.14) 1px, transparent 1px) 0 0 / 26px 26px,
+    #b8ad99;
+}
+[data-look="guild"] .station .sign {
+  border-bottom: 2px solid #c9a23a;
+  font-size: 0.8125rem;
+}
+[data-look="guild"] .crate .box {
+  font-size: 0.8125rem;
+  box-shadow: 0 2px 2px rgb(0 0 0 / 0.25);
+}
+/* The trial mark is a blob of wax. */
+[data-look="guild"] .crate .stamp {
+  border-radius: 999px;
+  font-family: var(--font-display);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.25);
+}
+[data-look="guild"] .belt {
+  border-block-width: 2px;
+  background: repeating-linear-gradient(90deg, #7a4b2a 0 30px, #2b1d12 30px 32px);
+}
+[data-look="guild"] .station:not(.busy) .flames {
+  opacity: 0.35;
+}
+[data-look="guild"] .busy .flames {
+  animation: flicker 0.35s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+@keyframes flicker {
+  to {
+    transform: scaleY(1.3);
+  }
+}
+[data-look="guild"] .hammer {
+  transform-box: view-box;
+  transform-origin: 72px 112px;
+}
+[data-look="guild"] .busy .hammer {
+  animation: strike 0.7s ease-in infinite;
+}
+@keyframes strike {
+  50% {
+    transform: rotate(-30deg);
+  }
+}
+[data-look="guild"] .busy .seal {
+  animation: press 1.4s ease-in-out infinite;
+}
+@keyframes press {
+  50% {
+    translate: 0 14px;
+  }
+}
+[data-look="guild"] .candle {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: flicker 0.6s ease-in-out infinite alternate;
+}

@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { crewMoods, faceFor, moodOf } from "./dashboard/crew.js";
-import { faceSvg } from "./dashboard/faces.js";
+import { HAT_NAMES, faceSvg } from "./dashboard/faces.js";
 import { lamps, placeJobs, shift, stopOf } from "./dashboard/line.js";
-import { chooseFaces, chooseTheme } from "./dashboard/themes.js";
+import { THEMES, chooseFaces, chooseTheme } from "./dashboard/themes.js";
 import { pageFile } from "./dashboard.mjs";
 import { demoJobs } from "./demo.mjs";
 
@@ -100,7 +100,7 @@ test("the crew shows its most pressing mood, and idles without work", () => {
   assert.equal(faceFor(job(5, "dropped"), NOW), null);
 });
 
-test("every member has a face in every mood, and the bowler goes on anyone", () => {
+test("every member has a face in every mood, and every theme's hat goes on anyone", () => {
   const ids = ["intake", "planner", "builder", "gate", "code", "architecture", "security"];
   const moods = ["idle", "working", "pleased", "stern", "puzzled", "stuck", "stressed", "waiting"];
   for (const id of [...ids, "interface", "verifier", "courier", "tester", "analyst"]) {
@@ -110,7 +110,12 @@ test("every member has a face in every mood, and the bowler goes on anyone", () 
       assert.doesNotMatch(markup, /undefined|NaN/);
     }
   }
-  assert.notEqual(faceSvg("code", "idle", { hat: "bowler" }), faceSvg("code", "idle"));
+  for (const hat of HAT_NAMES) {
+    const markup = faceSvg("code", "idle", { hat });
+    assert.notEqual(markup, faceSvg("code", "idle"), hat);
+    assert.doesNotMatch(markup, /undefined|NaN/, hat);
+  }
+  for (const theme of THEMES.filter((theme) => theme.hat)) assert.ok(HAT_NAMES.includes(theme.hat), theme.id);
 });
 
 test("the address wins over the browser's choice, which wins over the config", () => {
@@ -169,4 +174,21 @@ test("the dashboard serves its own files and the packages it names, nothing else
   );
   assert.equal(font.type, "font/woff2");
   assert.ok(Buffer.isBuffer(font.body));
+});
+
+test("every theme's scene, stylesheet, and the files its stylesheet asks for are served", (t) => {
+  const packages = existsSync(new URL("../../node_modules/@fontsource", import.meta.url));
+  for (const theme of THEMES.filter((theme) => theme.scene)) {
+    assert.equal(pageFile(theme.scene)?.type, "text/javascript", theme.scene);
+    const style = pageFile(theme.style);
+    assert.equal(style?.type, "text/css", theme.style);
+    const wanted = [...style.body.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1])
+      .filter((path) => path.startsWith("/"));
+    assert.ok(wanted.includes("/scenes/floor.css"), `${theme.id} paints the shared floor`);
+    for (const path of wanted) {
+      if (path.startsWith("/vendor/") && !packages) continue;
+      assert.ok(pageFile(path), `${theme.id} asks for ${path}`);
+    }
+  }
+  if (!packages) t.skip("the packages are not installed: npm install");
 });

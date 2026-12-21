@@ -2,8 +2,8 @@
 // constants below, never from a job's text, so it may go into the page as markup. Nothing here touches
 // the page, so the factory's tests read it too.
 const INK = "#23201c";
-const line = (d, width = 2) =>
-  `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const line = (d, width = 2, color = INK) =>
+  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const shape = (d, fill) =>
   `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>`;
 const circle = (cx, cy, r, fill, stroke = INK) =>
@@ -85,10 +85,37 @@ const LOOKS = {
   },
 };
 
-const BOWLER =
-  shape("M18 24q0-14 14-14t14 14z", INK) +
-  shape("M10 23h44v4h-44z", INK) +
-  `<path d="M18 20h28v2.5h-28z" fill="#6d6a64"/>`;
+/** A peaked cap with a badge, for staff in uniform. */
+const uniformCap = (cap, badge) =>
+  shape("M18 25q0-11 14-11t14 11z", cap) +
+  shape("M15 23h34l-2 6h-30z", cap) +
+  circle(32, 21, 2.5, badge) +
+  shape("M18 29h28l-3 4h-22z", INK);
+
+/** What a theme may put on every member's head instead of their own. */
+const HATS = {
+  bowler:
+    shape("M18 24q0-14 14-14t14 14z", INK) +
+    shape("M10 23h44v4h-44z", INK) +
+    `<path d="M18 20h28v2.5h-28z" fill="#6d6a64"/>`,
+  toque:
+    shape("M17 18q-7-12 6-14q2-7 9-5q7-2 9 5q13 2 6 14z", "#ffffff") +
+    shape("M18 16h28v9h-28z", "#ffffff") +
+    line("M25 17v7M32 17v7M39 17v7", 1),
+  headset:
+    shape(HAIR_CAP, "#3b2a1e") +
+    line("M13 37q0-23 19-23t19 23", 3) +
+    shape("M10 33h5v9h-5zM49 33h5v9h-5z", "#39414f") +
+    line("M14 42q3 8 12 6", 1.5) +
+    circle(26, 48, 1.8, "#39414f"),
+  helmet:
+    shape("M14 31q0-17 18-17t18 17z", "#d62828") +
+    shape("M30 27q14-4 25 2q-3 4-13 4z", INK) +
+    line("M20 19q12-6 24 0", 2.5, "#ffffff"),
+  conductor: uniformCap("#1d3557", "#f2c230"),
+  postal: uniformCap("#b3261e", "#f2d16b"),
+  hood: shape("M10 52Q6 11 32 11T54 52L48 53Q50 23 32 23T16 53Z", "#6b4a2f"),
+};
 const PARTY_HAT =
   shape("M23 21l9-19 9 19z", "#f2b33d") +
   line("M26 15l9-2M28 9l6-1", 1.5) +
@@ -145,16 +172,18 @@ const FACES = {
 };
 
 /**
- * A member's face in a mood, as an SVG element's markup. `hat: "bowler"` puts the silent picture's
- * hat on anyone.
+ * A member's face in a mood, as an SVG element's markup. `hat`, one of HATS, puts a theme's hat on
+ * anyone.
  */
+export const HAT_NAMES = Object.keys(HATS);
+
 export function faceSvg(id, mood, { hat } = {}) {
   const look = LOOKS[id] ?? LOOKS.intake;
   const face = FACES[mood] ?? FACES.idle;
   const head = look.robot
     ? shape("M15 19h34v34h-34z", look.skin) + circle(13, 36, 2.5, "#8a94a6") + circle(51, 36, 2.5, "#8a94a6")
     : circle(32, 36, 18, look.skin);
-  const headwear = face.hat ?? (hat === "bowler" ? BOWLER : look.hat);
+  const headwear = face.hat ?? HATS[hat] ?? look.hat;
   return [
     `<svg viewBox="0 0 64 64" class="face-art" aria-hidden="true" focusable="false">`,
     head,

@@ -1,5 +1,5 @@
 // A factory floor: the line's stops left to right, a belt through them, and a crate per job that
-// glides from stop to stop. A theme gives the art, the words and the crew's hats; this draws the rest.
+// glides from stop to stop. A theme gives the art and the words; this draws the rest.
 //
 // The floor is drawn with lit-html, which keeps each crate's element from one answer of the
 // dashboard to the next, so a crate that changes stop moves there instead of appearing there.
@@ -119,12 +119,10 @@ function crate(place, copy) {
     ${vars({ "--x": px(x), "--y": px(y), "--z": String(10 + slot) })}
   >
     <a href="#${job.issue}" aria-label=${said(job, stop, copy)}>
-      <span class="box" aria-hidden="true">
-        <span class="number">#${job.issue}</span>
-        ${job.round > 1 && lane === "belt"
-          ? html`<span class="stamp">${copy.round(job.round, job.roundLimit)}</span>`
-          : nothing}
-      </span>
+      <span class="box" aria-hidden="true"><span class="number">#${job.issue}</span></span>
+      ${job.round > 1 && lane === "belt"
+        ? html`<span class="stamp" aria-hidden="true">${copy.round(job.round, job.roundLimit)}</span>`
+        : nothing}
       ${ASKING.includes(job.stage)
         ? html`<span class="bubble" aria-hidden="true">${job.stage === "needs-info" ? "?" : "!"}</span>`
         : nothing}
@@ -155,7 +153,7 @@ function station(stop, theme, context) {
     <svg class="art" viewBox="0 0 ${STOP_W} ${ART_H}" focusable="false">
       ${theme.art(stop, { ...context, ...here })}
     </svg>
-    ${workers.map((spotOf) => face(spotOf.id, moods[spotOf.id].mood, theme.hat, spotOf))}
+    ${workers.map((spotOf) => face(spotOf.id, moods[spotOf.id].mood, context.hat, spotOf))}
   </div>`;
 }
 
@@ -211,21 +209,29 @@ function ticker(jobs, theme) {
   </section>`;
 }
 
+/** A theme's `say`, from a phrase for each stage: `(issue, round, roundLimit) => words`. */
+export const sayFrom =
+  (phrases) =>
+  ({ issue, stage, round, roundLimit }) =>
+    (phrases[stage] ?? ((n) => `#${n}: ${stage}.`))(issue, round, roundLimit);
+
 /** A floor for a theme: { update(host, { jobs, now }), tray } as the dashboard asks of a scene. */
 export function floor(theme) {
   return {
     tray: theme.copy.tray,
-    update(host, { jobs, now }) {
+    update(host, { jobs, now, look }) {
       const { placed: unordered, hidden } = placeJobs(jobs);
       // In a fixed order, so no crate's element is moved, which would stop it gliding.
       const placed = unordered.toSorted((a, b) => a.job.issue - b.job.issue);
       const context = {
         jobs,
         now,
+        hat: look?.hat,
         lamp: lamps(jobs),
         moods: crewMoods(jobs, now),
         gate: gateVerdict(jobs),
         testing: jobs.some((job) => job.stage === "test"),
+        served: jobs.some((job) => job.stage === "merged" && job.served),
         rework: placed.some((place) => place.rework),
         at: stopsNow(jobs, placed),
       };

@@ -1,24 +1,31 @@
 // The dashboard's themes, and which one a developer sees. Choosing touches nothing on the page, so
 // the factory's tests read it too; look.js applies the choice.
 
+/** A theme that draws the board as a floor: its scene in scenes/, its stylesheet in themes/. */
+const floorTheme = (id, name, hat) => ({
+  id,
+  name,
+  hat,
+  scene: `/scenes/${id}.js`,
+  style: `/themes/${id}.css`,
+});
+
 /**
  * Every theme. `scene` draws the board as a factory floor instead of columns; `style` restyles the
- * whole page through the names of tokens.css. A theme without either is the plain board.
+ * whole page through the names of tokens.css; `hat`, one of faces.js's hats, goes on every member of
+ * the crew. A theme without a scene or a style is the plain board.
  */
 export const THEMES = [
   { id: "classic", name: "Classic board" },
-  {
-    id: "assembly-line",
-    name: "Assembly line",
-    scene: "/scenes/assembly-line.js",
-    style: "/themes/assembly-line.css",
-  },
-  {
-    id: "silent-picture",
-    name: "Silent picture",
-    scene: "/scenes/silent-picture.js",
-    style: "/themes/silent-picture.css",
-  },
+  floorTheme("assembly-line", "Assembly line"),
+  floorTheme("silent-picture", "Silent picture", "bowler"),
+  floorTheme("kitchen", "Restaurant kitchen", "toque"),
+  floorTheme("mission-control", "Mission control", "headset"),
+  floorTheme("pit-lane", "Pit lane", "helmet"),
+  floorTheme("arcade", "Retro arcade"),
+  floorTheme("metro", "Metro map", "conductor"),
+  floorTheme("post-office", "Post office", "postal"),
+  floorTheme("guild", "Medieval guild", "hood"),
 ];
 
 export const DEFAULT_THEME = "classic";

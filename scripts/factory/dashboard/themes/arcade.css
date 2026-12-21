@@ -1,0 +1,189 @@
+/* The retro arcade: a dark cabinet, neon pixels and pixel type, with scanlines over the screen. It
+   restyles the whole page through the names of tokens.css, and paints the floor of
+   scenes/floor.css. The art is original, of no existing game. */
+@import url("/scenes/floor.css");
+
+@font-face {
+  font-family: "Press Start 2P";
+  font-display: swap;
+  src: url("/vendor/@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2")
+    format("woff2");
+}
+
+:root[data-look="arcade"] {
+  color-scheme: dark;
+  --font-display: "Press Start 2P", ui-monospace, monospace;
+  --neutral-0: #f4f1ff;
+  --neutral-100: #1d0b3a;
+  --neutral-200: #2a1250;
+  --neutral-300: #7b2cbf;
+  --neutral-700: #1d0b3a;
+  --brand-50: #1d0b3a;
+  --brand-500: #ff2a6d;
+  --accent-300: #05d9e8;
+  --surface-page: #0d0221;
+  --surface-sunken: #160532;
+  --surface-brand: #07010f;
+  --text-primary: #f4f1ff;
+  --text-secondary: #d9d2f2;
+  --text-muted: #b3a8d9;
+  --text-on-brand: #f4f1ff;
+  --text-link: #05d9e8;
+  --border-subtle: #2a1250;
+  --border-default: #7b2cbf;
+  --border-strong: #b3a8d9;
+  --border-brand-accent: #ff2a6d;
+  --action-primary-bg: #ff2a6d;
+  --action-primary-bg-hover: #ff6b98;
+  --action-primary-fg: #0d0221;
+  --action-secondary-bg: transparent;
+  --action-secondary-bg-hover: #1d0b3a;
+  --action-secondary-border: #05d9e8;
+  --action-secondary-fg: #05d9e8;
+  --status-neutral-bg: #1d0b3a;
+  --status-neutral-fg: #d9d2f2;
+  --status-info-bg: #0a2a33;
+  --status-info-border: #05d9e8;
+  --status-info-fg: #8ff4fb;
+  --status-success-bg: #0f2a12;
+  --status-success-fg: #8dff7a;
+  --status-warning-bg: #2e2a05;
+  --status-warning-border: #f9f002;
+  --status-warning-fg: #f9f002;
+  --status-danger-bg: #33081a;
+  --status-danger-fg: #ff8fb1;
+  --focus-shadow: 0 0 0 2px #0d0221, 0 0 0 4px #f9f002;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+
+  --floor-bg: #0d0221;
+  --floor-panel: #160532;
+  --floor-panel-fg: #f9f002;
+  --sign-bg: #ff2a6d;
+  --sign-fg: #0d0221;
+  --belt-a: #7b2cbf;
+  --belt-b: #5a1f8f;
+  --belt-edge: #05d9e8;
+  --crate-bg: #05d9e8;
+  --crate-fg: #0d0221;
+  --crate-border: 0;
+  --crate-radius: 0;
+  --crate-font: var(--font-display);
+  --stamp-bg: #0d0221;
+  --stamp-fg: #ff2a6d;
+  --alarm: #ff2a6d;
+  --ask: #f9f002;
+  --bubble-edge: #f4f1ff;
+  --tip-bg: #160532;
+  --ticker-bg: #07010f;
+  --ticker-fg: #39ff14;
+  --ticker-type: 400 0.6875rem / 1.25rem var(--font-display);
+  --floor-label: #f9f002;
+  --pallet-tint: rgb(249 240 2 / 0.12);
+  --scrap-bg: #160532;
+  --scrap-edge: #ff2a6d;
+  --focus-ring: #f9f002;
+}
+:root[data-look="arcade"] h1,
+[data-look="arcade"] main h2,
+[data-look="arcade"] .shift dd,
+[data-look="arcade"] .station .sign {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+:root[data-look="arcade"] h1 {
+  font-size: 1.125rem;
+  color: #f9f002;
+  text-shadow: 3px 3px 0 #ff2a6d;
+}
+:root[data-look="arcade"] main h2 {
+  font-size: 0.875rem;
+}
+[data-look="arcade"] .shift dd {
+  font-size: 1.125rem;
+  line-height: 2.25rem;
+}
+[data-look="arcade"] .station .sign {
+  font-size: 0.5625rem;
+}
+:root[data-look="arcade"] header {
+  border-bottom: 4px solid #05d9e8;
+}
+[data-look="arcade"] .shift .figure {
+  border: 2px solid #7b2cbf;
+}
+[data-look="arcade"] .shift .figure.alarm {
+  border-color: #f9f002;
+  animation: blink 1s steps(2, jump-none) infinite;
+}
+/* Scanlines and a pixel grid. */
+[data-look="arcade"] .floor {
+  background:
+    repeating-linear-gradient(transparent 0 3px, rgb(255 255 255 / 0.03) 3px 4px),
+    linear-gradient(90deg, rgb(123 44 191 / 0.15) 1px, transparent 1px) 0 0 / 24px 24px;
+}
+[data-look="arcade"] .crate .box {
+  font-size: 0.5rem;
+  box-shadow:
+    inset -3px -3px 0 #038f99,
+    inset 3px 3px 0 #9ff8ff;
+}
+[data-look="arcade"] .crate .stamp {
+  font-family: system-ui, sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: -1px;
+  transform: none;
+}
+[data-look="arcade"] .crate .bubble {
+  font-family: var(--font-display);
+  font-size: 0.5rem;
+}
+[data-look="arcade"] .crate.working .box {
+  animation: hop 0.6s steps(2, jump-none) infinite;
+}
+@keyframes hop {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+[data-look="arcade"] .ticker {
+  text-shadow: 0 0 4px currentColor;
+}
+[data-look="arcade"] .blink,
+[data-look="arcade"] .lamp-alarm .sign {
+  animation: blink 1s steps(2, jump-none) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+[data-look="arcade"] .busy .coins {
+  animation: coin 0.8s steps(2, jump-none) infinite;
+}
+@keyframes coin {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+[data-look="arcade"] .busy .sparkle {
+  animation: blink 0.6s steps(2, jump-none) infinite;
+}
+[data-look="arcade"] .portal {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+[data-look="arcade"] .lamp-wait .portal,
+[data-look="arcade"] .busy .portal {
+  animation: spin 3s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+[data-look="arcade"] .busy .lava {
+  animation: blink 0.8s steps(2, jump-none) infinite;
+}

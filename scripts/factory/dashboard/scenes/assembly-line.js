@@ -1,6 +1,6 @@
 // The assembly line: a factory floor with a machine and a worker at each stop, andon lamps that turn
 // red when a job needs the developer, and a shift log of the latest moves.
-import { floor, nothing, svg } from "./floor.js";
+import { floor, nothing, sayFrom, svg } from "./floor.js";
 
 const STEEL = "#8a94a6";
 const DARK = "#3b4252";
@@ -181,11 +181,6 @@ const SAYS = {
 export const { update, tray } = floor({
   copy,
   workers: WORKERS,
-  art: (stop, context) =>
-    ART[stop]({
-      ...context,
-      served: context.jobs.some((job) => job.stage === "merged" && job.served),
-    }),
-  say: ({ issue, stage, round, roundLimit }) =>
-    (SAYS[stage] ?? ((n) => `#${n}: ${stage}.`))(issue, round, roundLimit),
+  art: (stop, context) => ART[stop](context),
+  say: sayFrom(SAYS),
 });

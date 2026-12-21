@@ -10,7 +10,8 @@ export default {
   // The dashboard's title.
   name: "Example factory",
   // How the dashboard looks until a developer chooses otherwise in its header: "classic",
-  // "assembly-line" or "silent-picture", and whether each job's card shows the face of who has it.
+  // "assembly-line", "silent-picture", "kitchen", "mission-control", "pit-lane", "arcade", "metro",
+  // "post-office" or "guild", and whether each job's card shows the face of who has it.
   dashboard: { theme: "assembly-line", faces: true },
 
   // The GitHub labels the factory reads and writes. Create them in the repository first.

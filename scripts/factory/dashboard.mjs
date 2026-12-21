@@ -39,7 +39,11 @@ const TYPES = {
 };
 // The installed packages the page loads, at /vendor/<package>/<file>: the themes' scenes are drawn
 // with lit-html, and their type comes from Fontsource.
-const VENDOR = ["lit-html", "@fontsource/limelight", "@fontsource/saira-stencil-one"];
+const VENDOR = [
+  "lit-html",
+  ...["limelight", "saira-stencil-one", "caveat", "share-tech-mono", "racing-sans-one"],
+  ...["press-start-2p", "special-elite", "cinzel"],
+].map((name) => (name === "lit-html" ? name : `@fontsource/${name}`));
 const VERDICTS = ["INTAKE", "PLAN", "BUILD", "GATE", "VERDICT", "HANDOVER", "TEST"];
 
 const verdictOf = (text) => {

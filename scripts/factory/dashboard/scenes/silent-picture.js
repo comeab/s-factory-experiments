@@ -1,7 +1,8 @@
 // The silent picture: a black-and-white factory of giant gears, told in intertitles, with a piano
 // roll of the latest moves. Its worker is an original character in a bowler hat: a nod to the
 // silent comedies of factory life, not any film's or actor's likeness.
-import { floor, html, nothing, svg } from "./floor.js";
+import { floor, html, nothing, sayFrom, svg } from "./floor.js";
+import { gearPath } from "./draw.js";
 import { events } from "../line.js";
 
 const INK = "#1b1a18";
@@ -10,25 +11,6 @@ const IRON = "#6f6b63";
 const ASH = "#9c968a";
 const BONE = "#d9d3c4";
 const PAPER = "#ece6d6";
-
-/** A gear's outline: `teeth` teeth around a wheel of radius `r`. */
-function gearPath(cx, cy, r, teeth) {
-  const inner = r * 0.8;
-  const step = (2 * Math.PI) / teeth;
-  const points = [];
-  for (let n = 0; n < teeth; n += 1) {
-    const a = n * step;
-    for (const [angle, radius] of [
-      [a, inner],
-      [a + step * 0.12, r],
-      [a + step * 0.42, r],
-      [a + step * 0.54, inner],
-    ]) {
-      points.push(`${(cx + radius * Math.cos(angle)).toFixed(1)},${(cy + radius * Math.sin(angle)).toFixed(1)}`);
-    }
-  }
-  return `M${points.join("L")}Z`;
-}
 
 const gear = (cx, cy, r, teeth, turn = "cw", fill = SOOT) => svg`
   <g class="gear ${turn}">
@@ -196,7 +178,7 @@ const SAYS = {
   dropped: (n) => `#${n} ends on the cutting-room floor.`,
 };
 
-const say = ({ issue, stage, round }) => (SAYS[stage] ?? ((n) => `#${n}: ${stage}.`))(issue, round);
+const say = sayFrom(SAYS);
 
 /** The intertitle: the latest move, as a card between the scenes. */
 function intertitle({ jobs }) {
@@ -209,13 +191,7 @@ function intertitle({ jobs }) {
 export const { update, tray } = floor({
   copy,
   workers: WORKERS,
-  hat: "bowler",
   top: intertitle,
-  art: (stop, context) => svg`
-    ${ART[stop]({
-      ...context,
-      served: context.jobs.some((job) => job.stage === "merged" && job.served),
-    })}
-    ${context.caught ? MAW : nothing}`,
+  art: (stop, context) => svg`${ART[stop](context)}${context.caught ? MAW : nothing}`,
   say,
 });

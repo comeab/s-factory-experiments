@@ -1,0 +1,141 @@
+/* The post office: a wooden counter on cream paper, parcels in brown paper and string, a franking
+   stamp in red ink, and labels typed on an old machine. It restyles the whole page through the
+   names of tokens.css, and paints the floor of scenes/floor.css. */
+@import url("/scenes/floor.css");
+
+@font-face {
+  font-family: "Special Elite";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/vendor/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2") format("woff2");
+}
+
+:root[data-look="post-office"] {
+  --font-display: "Special Elite", "Courier New", monospace;
+  --brand-50: #f8e7e5;
+  --brand-500: #b3261e;
+  --brand-600: #2a2420;
+  --brand-700: #8f1d17;
+  --accent-300: #c9a23a;
+  --surface-page: #f6efdc;
+  --surface-sunken: #ece2c8;
+  --surface-brand: #2a2420;
+  --text-link: #8f1d17;
+  --border-brand-accent: #b3261e;
+  --action-primary-bg: #b3261e;
+  --action-primary-bg-hover: #8f1d17;
+  --action-secondary-fg: #8f1d17;
+  --focus-shadow: 0 0 0 2px #fff, 0 0 0 4px #b3261e;
+
+  --floor-bg: #ece2c8;
+  --floor-panel: #2a2420;
+  --floor-panel-fg: #f6efdc;
+  --sign-bg: #2a2420;
+  --sign-fg: #f6efdc;
+  --belt-a: #7a6a55;
+  --belt-b: #6a5b48;
+  --belt-edge: #2a2420;
+  --crate-bg:
+    linear-gradient(90deg, transparent calc(50% - 1.5px), #efe2bf calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)),
+    #c99a5b;
+  --crate-fg: #2a2420;
+  --crate-border: 1px solid #6e4529;
+  --crate-radius: 2px;
+  --crate-font: var(--font-display);
+  --stamp-bg: transparent;
+  --stamp-fg: #b3261e;
+  --alarm: #b3261e;
+  --ask: #c9a23a;
+  --ticker-bg: #2a2420;
+  --ticker-fg: #f6efdc;
+  --ticker-type: 400 1rem / 1.5rem var(--font-display);
+  --floor-label: #8f1d17;
+  --pallet-tint: rgb(179 38 30 / 0.1);
+  --scrap-bg: #3b342e;
+  --scrap-edge: #2a2420;
+  --focus-ring: #b3261e;
+}
+/* Airmail edging along the top of the page. */
+:root[data-look="post-office"] header {
+  border-bottom: 6px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, #b3261e 0 10px, #f6efdc 10px 20px, #1f3a8a 20px 30px, #f6efdc 30px 40px) 6;
+}
+[data-look="post-office"] h1,
+[data-look="post-office"] .shift dd,
+[data-look="post-office"] .station .sign,
+[data-look="post-office"] .tray h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+[data-look="post-office"] .shift .figure {
+  border: 1px dashed #8c8273;
+  background: #fbf6e8;
+  color: #2a2420;
+}
+[data-look="post-office"] .crate .box {
+  font-size: 0.8125rem;
+  box-shadow: 1px 2px 0 rgb(0 0 0 / 0.2);
+}
+/* The postmark: red ink, a little askew. */
+[data-look="post-office"] .crate .stamp {
+  border: 2px solid #b3261e;
+  border-radius: 3px;
+  background: #f6efdc;
+  font-family: var(--font-display);
+  white-space: nowrap;
+  transform: rotate(-10deg);
+  opacity: 0.9;
+}
+/* The sorting belt is a run of rollers. */
+[data-look="post-office"] .belt {
+  border-block-width: 2px;
+  background: repeating-linear-gradient(90deg, #7a6a55 0 6px, #a8957a 6px 9px, #7a6a55 9px 14px);
+}
+[data-look="post-office"] .pallet {
+  border-style: solid;
+}
+[data-look="post-office"] .franker {
+  transform-box: view-box;
+}
+[data-look="post-office"] .busy .franker {
+  animation: frank 0.9s ease-in-out infinite;
+}
+@keyframes frank {
+  50% {
+    translate: 0 10px;
+  }
+}
+[data-look="post-office"] .busy .letters {
+  animation: drop 1.8s ease-in infinite;
+}
+@keyframes drop {
+  from {
+    translate: 0 -8px;
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    translate: 0 14px;
+    opacity: 0;
+  }
+}
+[data-look="post-office"] .busy .tape {
+  animation: spin 1.2s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+[data-look="post-office"] .lamp-work .van {
+  animation: idle 0.25s steps(2) infinite;
+}
+@keyframes idle {
+  50% {
+    translate: 0 1px;
+  }
+}

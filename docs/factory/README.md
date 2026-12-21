@@ -105,6 +105,19 @@ The header chooses the dashboard's look, for this browser:
   tells the latest moves.
 - **Silent picture**: the same floor in black and white, of giant gears, told in intertitles. A worker
   whose job needs rescuing is caught in the works until someone answers.
+- **Restaurant kitchen**: order tickets from the printer to the stove, the chef's tasting and the pass;
+  rework is a refire, and a ticket that needs the developer calls "Chef!".
+- **Mission control**: rockets from the proposal to liftoff, orbit and splashdown, with a go/no-go poll
+  at review; rework is a scrub and recycle, and a job that needs the developer calls Houston.
+- **Pit lane**: cars from scrutineering through the pit stop to the podium, under the start lights;
+  rework is "box, box" back to the garage, and a job that needs the developer is flagged.
+- **Retro arcade**: pixel levels from "insert coin" to the high scores, a boss per reviewer, and lives
+  that run out with the rounds; a job that needs the developer pauses the game.
+- **Metro map**: a transit diagram with a train per job; rework takes the loop line, and a job that needs
+  the developer waits at a red signal. The plainest of the floors, for a screen across a room.
+- **Post office**: parcels posted, sorted, franked, cleared by customs and sent out in the van; a parcel
+  that needs the developer is held for them.
+- **Medieval guild**: scrolls drafted, forged, assayed, judged by the masters' council and sealed in wax.
 - **Faces**: a face for each agent and script of the crew, in the mood its jobs put it in: working,
   stern after asking for changes, sweating on the last round, puzzled when it asked a question, stuck
   when it needs the developer, celebrating a delivery.
@@ -112,7 +125,7 @@ The header chooses the dashboard's look, for this browser:
 Under a themed floor, the jobs that wait on the developer keep their cards, to answer them on. The
 project's default is `dashboard` in `factory.config.mjs`; `?theme=` and `?faces=` in the address win over
 both, for a link or a screen on a wall. A theme is a stylesheet over `tokens.css`, and may draw the board
-as a scene: `dashboard/themes.js` lists them. `FACTORY_DEMO=1 node scripts/factory/dashboard.mjs` shows the
+as a scene on the shared floor of `dashboard/scenes/floor.js`: `dashboard/themes.js` lists them. `FACTORY_DEMO=1 node scripts/factory/dashboard.mjs` shows the
 dashboard with made-up jobs that move along the line, and keeps no answer.
 
 Tokens are counted from the transcripts Claude Code keeps of each agent. The session that runs the

@@ -1,0 +1,117 @@
+/* The metro map: a transit diagram on white, one bold line, a loop line for rework, and trains
+   that run along it. The plainest theme, to be read across a room. It restyles the whole page
+   through the names of tokens.css, and paints the floor of scenes/floor.css. */
+@import url("/scenes/floor.css");
+
+:root[data-look="metro"] {
+  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --brand-50: #e3f4f2;
+  --brand-500: #00857c;
+  --brand-600: #1a2b4c;
+  --brand-700: #00665f;
+  --accent-300: #00857c;
+  --surface-page: #ffffff;
+  --surface-sunken: #f1f4f8;
+  --surface-brand: #1a2b4c;
+  --text-link: #00665f;
+  --border-brand-accent: #00857c;
+  --action-primary-bg: #1a2b4c;
+  --action-primary-bg-hover: #00857c;
+  --action-secondary-fg: #1a2b4c;
+  --focus-shadow: 0 0 0 2px #fff, 0 0 0 4px #00857c;
+
+  --floor-bg: #ffffff;
+  --floor-panel: #f1f4f8;
+  --floor-panel-fg: #1a2b4c;
+  --sign-fg: #1a2b4c;
+  --crate-bg: #1a2b4c;
+  --crate-fg: #ffffff;
+  --crate-border: 2px solid #ffffff;
+  --crate-radius: 17px;
+  --stamp-bg: #c2185b;
+  --stamp-fg: #ffffff;
+  --alarm: #d32f2f;
+  --ask: #ffb300;
+  --bubble-edge: #ffffff;
+  --tip-bg: #1a2b4c;
+  --ticker-bg: #1a2b4c;
+  --ticker-fg: #ffb300;
+  --ticker-type: 600 0.9375rem / 1.375rem var(--font-display);
+  --floor-label: #1a2b4c;
+  --pallet-tint: rgb(211 47 47 / 0.08);
+  --scrap-bg: #f1f4f8;
+  --scrap-edge: #9aa5b8;
+  --focus-ring: #00857c;
+}
+:root[data-look="metro"] header {
+  border-bottom: 6px solid #00857c;
+}
+[data-look="metro"] .shift .figure {
+  border-top: 4px solid #00857c;
+  font-weight: 700;
+}
+[data-look="metro"] .shift .figure.alarm {
+  border-top-color: #d32f2f;
+}
+[data-look="metro"] .floor-scroll {
+  border: 1px solid #dde3ec;
+}
+[data-look="metro"] .station {
+  z-index: 1;
+}
+[data-look="metro"] .station .sign {
+  font-weight: 800;
+  font-size: 0.9375rem;
+}
+/* The line: one bold stroke, rounded at both ends, that does not move. */
+[data-look="metro"] .belt {
+  height: 14px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 7px;
+  background: #00857c;
+  animation: none !important;
+}
+[data-look="metro"] .return {
+  height: 10px;
+  border-radius: 5px;
+  background: #c2185b;
+  opacity: 0.35;
+}
+[data-look="metro"] .return.busy {
+  opacity: 1;
+  animation: none;
+}
+[data-look="metro"] .return span {
+  color: #c2185b;
+}
+/* Trains run on the line itself. */
+[data-look="metro"] .crate a {
+  top: 25px;
+}
+[data-look="metro"] .crate.lane-shipped a,
+[data-look="metro"] .crate.lane-aside a,
+[data-look="metro"] .crate.lane-scrap a {
+  top: 0;
+}
+[data-look="metro"] .crate .box {
+  font-weight: 800;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+[data-look="metro"] .crate.working .box {
+  animation: none;
+  background: #00857c;
+}
+[data-look="metro"] .pallet {
+  border-style: solid;
+}
+[data-look="metro"] .pallet::before {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 12px;
+  height: 28px;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 28%, #d32f2f 0 4px, transparent 5px), radial-gradient(circle at 50% 72%, #444 0 4px, transparent 5px), #1a2b4c;
+  content: "";
+}

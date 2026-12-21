@@ -1,0 +1,159 @@
+/* The pit lane: tarmac, kerbs in red and white, timing-screen type and a chequered flag. It restyles
+   the whole page through the names of tokens.css, and paints the floor of scenes/floor.css. */
+@import url("/scenes/floor.css");
+
+@font-face {
+  font-family: "Racing Sans One";
+  font-display: swap;
+  src: url("/vendor/@fontsource/racing-sans-one/files/racing-sans-one-latin-400-normal.woff2")
+    format("woff2");
+}
+
+:root[data-look="pit-lane"] {
+  --font-display: "Racing Sans One", Impact, sans-serif;
+  --brand-50: #ffe9e8;
+  --brand-500: #e10600;
+  --brand-700: #a30400;
+  --accent-300: #e10600;
+  --surface-page: #f3f4f6;
+  --surface-sunken: #e3e5e9;
+  --surface-brand: #15171b;
+  --text-link: #a30400;
+  --border-brand-accent: #e10600;
+  --action-primary-bg: #e10600;
+  --action-primary-bg-hover: #a30400;
+  --action-secondary-fg: #a30400;
+  --focus-shadow: 0 0 0 2px #fff, 0 0 0 4px #e10600;
+
+  --floor-bg: #3a3e45;
+  --floor-panel: #15171b;
+  --floor-panel-fg: #ffffff;
+  --sign-bg: #15171b;
+  --sign-fg: #ffffff;
+  --belt-a: #2d3035;
+  --belt-b: #2d3035;
+  --belt-edge: #e10600;
+  --crate-bg: #e10600;
+  --crate-fg: #ffffff;
+  --crate-border: 0;
+  --crate-radius: 14px 6px 4px 4px;
+  --crate-font: var(--font-display);
+  --stamp-bg: #15171b;
+  --stamp-fg: #ffb000;
+  --alarm: #e10600;
+  --ask: #ffd400;
+  --bubble-edge: #15171b;
+  --ticker-bg: #15171b;
+  --ticker-fg: #ffffff;
+  --ticker-type: 400 1rem / 1.5rem var(--font-display);
+  --floor-label: #ffffff;
+  --pallet-tint: rgb(255 212 0 / 0.18);
+  --scrap-bg: #2d3035;
+  --scrap-edge: #9aa3af;
+  --focus-ring: #ffd400;
+}
+:root[data-look="pit-lane"] h1,
+[data-look="pit-lane"] main h2,
+[data-look="pit-lane"] .shift dd,
+[data-look="pit-lane"] .station .sign {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-style: italic;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+:root[data-look="pit-lane"] header {
+  border-bottom: 10px solid transparent;
+  border-image: repeating-linear-gradient(90deg, #fff 0 10px, #15171b 10px 20px) 10;
+}
+[data-look="pit-lane"] .shift .figure {
+  border-left: 4px solid #e10600;
+}
+[data-look="pit-lane"] .shift .figure.alarm {
+  border-left-color: #ffd400;
+  color: #ffd400;
+}
+/* Tarmac, with the pit wall's white line. */
+[data-look="pit-lane"] .floor {
+  background:
+    linear-gradient(transparent 196px, #fff 196px 199px, transparent 199px),
+    radial-gradient(circle at 30% 40%, rgb(255 255 255 / 0.05) 0 1px, transparent 2px) 0 0 / 13px 11px;
+}
+[data-look="pit-lane"] .belt {
+  border-block: 4px solid transparent;
+  border-image: repeating-linear-gradient(90deg, #e10600 0 16px, #fff 16px 32px) 4;
+}
+[data-look="pit-lane"] .crate .box {
+  font-size: 0.875rem;
+  font-style: italic;
+  box-shadow: inset 0 -6px 0 #15171b;
+}
+[data-look="pit-lane"] .crate .box .number {
+  padding: 0 3px;
+  border-radius: 8px;
+  background: #fff;
+  color: #15171b;
+}
+[data-look="pit-lane"] .station:not(.busy) .exhaust {
+  display: none;
+}
+[data-look="pit-lane"] .busy .exhaust {
+  animation: puff 0.8s ease-out infinite;
+}
+@keyframes puff {
+  to {
+    transform: translateX(-10px);
+    opacity: 0;
+  }
+}
+[data-look="pit-lane"] .lap {
+  transform-box: view-box;
+}
+[data-look="pit-lane"] .busy .lap {
+  animation: lap 2.4s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+@keyframes lap {
+  0% {
+    transform: translate(-90px, 24px);
+  }
+  100% {
+    transform: translate(120px, -30px);
+  }
+}
+[data-look="pit-lane"] .start-light {
+  opacity: 0.2;
+}
+[data-look="pit-lane"] .lamp-wait .start-light {
+  animation: start-light 4s steps(1) infinite;
+}
+[data-look="pit-lane"] .start-light.n1 {
+  animation-delay: 0.5s;
+}
+[data-look="pit-lane"] .start-light.n2 {
+  animation-delay: 1s;
+}
+[data-look="pit-lane"] .start-light.n3 {
+  animation-delay: 1.5s;
+}
+[data-look="pit-lane"] .start-light.n4 {
+  animation-delay: 2s;
+}
+@keyframes start-light {
+  0% {
+    opacity: 1;
+  }
+  62% {
+    opacity: 0.2;
+  }
+}
+[data-look="pit-lane"] .busy .brolly,
+[data-look="pit-lane"] .lamp-wait .brolly {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: sway 3s ease-in-out infinite;
+}
+@keyframes sway {
+  50% {
+    transform: rotate(5deg);
+  }
+}

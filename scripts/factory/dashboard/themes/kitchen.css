@@ -1,0 +1,146 @@
+/* The restaurant kitchen: white tiles and stainless steel, order tickets in a cook's hand, and the
+   specials chalked on a board. It restyles the whole page through the names of tokens.css, and
+   paints the floor of scenes/floor.css. */
+@import url("/scenes/floor.css");
+
+@font-face {
+  font-family: "Caveat";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/vendor/@fontsource/caveat/files/caveat-latin-700-normal.woff2") format("woff2");
+}
+
+:root[data-look="kitchen"] {
+  --font-display: "Caveat", "Comic Sans MS", cursive;
+  --brand-50: #fdeee8;
+  --brand-500: #c0392b;
+  --brand-700: #922b21;
+  --accent-300: #c46b3c;
+  --surface-page: #fbfaf7;
+  --surface-sunken: #eef0f2;
+  --surface-brand: #2b2f36;
+  --text-link: #922b21;
+  --border-brand-accent: #c46b3c;
+  --action-primary-bg: #c0392b;
+  --action-primary-bg-hover: #922b21;
+  --action-secondary-fg: #922b21;
+  --focus-shadow: 0 0 0 2px #fff, 0 0 0 4px #c0392b;
+
+  --floor-bg: #eef0f2;
+  --floor-panel: #2b2f36;
+  --floor-panel-fg: #fbfaf7;
+  --sign-bg: #2b2f36;
+  --sign-fg: #fbfaf7;
+  --belt-a: #e4e7eb;
+  --belt-b: #b9bfc8;
+  --belt-edge: #8a929e;
+  --crate-bg: #fffef8;
+  --crate-fg: #2b2f36;
+  --crate-border: 1px solid #c8c2b3;
+  --crate-shape: polygon(0 0, 100% 0, 100% 86%, 88% 100%, 75% 86%, 62% 100%, 50% 86%, 38% 100%, 25% 86%, 12% 100%, 0 86%);
+  --crate-font: var(--font-display);
+  --stamp-bg: #fff;
+  --stamp-fg: #c0392b;
+  --alarm: #c0392b;
+  --ask: #ffd23f;
+  --ticker-bg: #1f2a24;
+  --ticker-fg: #f3f1ea;
+  --ticker-type: 700 1.25rem / 1.5rem var(--font-display);
+  --floor-label: #922b21;
+  --scrap-bg: #4b5058;
+  --scrap-edge: #2b2f36;
+  --focus-ring: #c0392b;
+}
+:root[data-look="kitchen"] h1 {
+  font: 700 2rem / 1.75rem var(--font-display);
+}
+:root[data-look="kitchen"] header {
+  border-bottom: 6px solid transparent;
+  border-image: repeating-linear-gradient(90deg, #fff 0 18px, #c0392b 18px 36px) 6;
+}
+[data-look="kitchen"] .shift dd,
+[data-look="kitchen"] .station .sign,
+[data-look="kitchen"] .tray h2 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+[data-look="kitchen"] .shift dd {
+  font-size: 1.75rem;
+}
+/* Wall tiles above the counters. */
+[data-look="kitchen"] .floor {
+  background:
+    linear-gradient(transparent 170px, #d9dde2 170px),
+    linear-gradient(90deg, #dfe3e8 1px, transparent 1px) 0 0 / 26px 26px,
+    linear-gradient(#dfe3e8 1px, #fbfaf7 1px) 0 0 / 26px 26px;
+}
+[data-look="kitchen"] .crate .box {
+  font-size: 1rem;
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.15);
+}
+[data-look="kitchen"] .belt {
+  height: 10px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 5px;
+}
+[data-look="kitchen"] .station:not(.busy) .flames,
+[data-look="kitchen"] .station:not(.busy) .steam,
+[data-look="kitchen"] .station:not(.busy) .glow {
+  display: none;
+}
+[data-look="kitchen"] .busy .flames {
+  animation: flame 0.4s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+@keyframes flame {
+  to {
+    transform: scaleY(1.25);
+  }
+}
+[data-look="kitchen"] .busy .steam {
+  animation: rise 2s ease-out infinite;
+}
+@keyframes rise {
+  to {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+[data-look="kitchen"] .glow {
+  opacity: 0.35;
+}
+[data-look="kitchen"] .busy .glow {
+  animation: glow 1.6s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  to {
+    opacity: 0.6;
+  }
+}
+[data-look="kitchen"] .bell {
+  transform-box: fill-box;
+  transform-origin: bottom;
+}
+[data-look="kitchen"] .lamp-wait .bell,
+[data-look="kitchen"] .busy .bell {
+  animation: ding 1.4s ease-in-out infinite;
+}
+@keyframes ding {
+  5%,
+  15% {
+    transform: rotate(-8deg);
+  }
+  10%,
+  20% {
+    transform: rotate(8deg);
+  }
+  25% {
+    transform: none;
+  }
+}
+[data-look="kitchen"] .busy .bubbles {
+  animation: rise 1.8s ease-out infinite;
+}

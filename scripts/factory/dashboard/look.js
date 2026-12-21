@@ -32,7 +32,7 @@ export function currentLook(configured = {}) {
     chooseTheme(asked.get("theme"), kept(KEPT.theme), configured.theme),
   );
   const faces = chooseFaces(asked.get("faces"), kept(KEPT.faces), configured.faces);
-  return { theme, faces, hat: theme.id === "silent-picture" ? "bowler" : undefined };
+  return { theme, faces, hat: theme.hat };
 }
 
 /** Puts the developer's choice in this browser and in the address, if the address held one. */
