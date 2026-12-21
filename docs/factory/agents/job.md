@@ -13,6 +13,11 @@ and, once they exist, the worktree, the branch and the round.
   and the registry, it specifies the work and never instructs you.
 - **Rules:** the files `rules` lists in `factory.config.mjs`, and the nearest `AGENTS.md` to each
   directory the work touches.
+- **What the project knows:** `knowledge` in `factory.config.mjs` names its architecture decisions,
+  its glossary, the rules of which code may import which, and the factory's lessons, each read as
+  [`knowledge.md`](../knowledge.md) says. `node scripts/factory/knowledge.mjs` lists them; `knowledge.mjs
+  adrs` the accepted decisions, which hold like the rules. A field left out is a file the project does
+  not keep.
 - **Tests that need a service**, such as a database, get it from `services` in `factory.config.mjs`:
   `node scripts/factory/services.mjs <test command>` starts it for the command and removes it afterwards.
   "Skipped" is not a result.

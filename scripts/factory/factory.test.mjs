@@ -161,6 +161,17 @@ test("a plan draws its design, and one that intake, a label or the project asks 
   assert.throws(() => afterApproval(planning), /no design waiting/);
   assert.deepEqual(afterFeedback(waiting), { stage: "plan" });
 
+  // A plan that drafts a decision record waits, whatever intake said, for the record is a person's.
+  const recorded = files({ "plan.md": PLAN_READY, "adr.md": "# Carts on the server\n\nStatus: Accepted\n" });
+  assert.deepEqual(decide(planning, recorded, TREE), {
+    stage: "needs-design",
+    why: "the planned design, and the decision it records, wait for you: plan.md, adr.md",
+    design: "review",
+    designWhy: "the plan records an architecture decision",
+  });
+  assert.equal(decide({ ...reviewed, designWhy: "the issue asks for it" }, recorded, TREE).designWhy, "the issue asks for it");
+  assert.equal(decide({ ...planning, designApproved: true }, recorded, TREE).stage, "build");
+
   const intake = (said, fields = {}) =>
     decide(
       job({ stage: "intake", round: 0, ...fields }),

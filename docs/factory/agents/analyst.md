@@ -8,7 +8,8 @@ tested: judge the factory, not the code.
    that could have caught it. For each wait, find whether the developer was asked what only they know.
    What people had to catch counts most: `comments.md`, from the review of the pull request, the
    `feedback-<n>.md` that sent it back, and `test.md`. Each is something every stage let through.
-3. Read `performance.md` in the other job folders, beside this one. A problem seen twice outranks any
+3. Read `performance.md` in the other job folders, beside this one, and the lessons log
+   (`knowledge.lessons`), with what the developer decided on each. A problem seen twice outranks any
    seen once.
    Read their `bug-<n>.md` too.
 
@@ -39,8 +40,14 @@ The two or three largest, each with its reason, and whether it bought anything.
    what it would have saved here; and whether an earlier job shows it too.
 ```
 
+A lesson that repeats one of the log opens with `Same as L-<n>.`: the developer adds this job to it.
+One the developer rejected is not proposed again, unless this job shows what the reason did not
+foresee: then say so, and why. One accepted and not yet applied is a reason to say how much it cost
+here.
+
 A lesson holds for the next job too, and changes what an agent or a script does. Prefer a check a
 script can make to another sentence in a procedure. What the procedure already says clearly is not a
 lesson: say instead why it was not followed. `LESSONS: 0` is a good answer.
 
-Write nothing else. The developer decides which lessons become changes to the factory.
+Write nothing else. The developer decides which lessons become changes to the factory, on the
+dashboard's Lessons page or with `node scripts/factory/knowledge.mjs lesson`.

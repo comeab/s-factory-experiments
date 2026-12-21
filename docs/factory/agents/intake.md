@@ -14,6 +14,9 @@ answer is ready, or the questions that stand in the way.
    - Check every acceptance criterion: observable, testable, and following from a source or a closed
      decision. A criterion that decides what no source settles is a question.
    - Check what it depends on: the issues it names as blockers are closed, and their work is on `main`.
+   - Read it in the glossary's terms (`knowledge.glossary`), when the project keeps one. A term the
+     issue uses in another sense than the glossary, or two words for one thing, is a question when the
+     criteria depend on it.
 2. Say whether its text still holds, as below.
 3. When the issue is a bug, reproduce it, as below. One the factory filed, which says so under
    `### Found by`, has neither `labels.ready` nor a registry item: that is no reason to refuse it.

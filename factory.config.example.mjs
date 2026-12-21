@@ -159,6 +159,22 @@ export default {
   // issues.
   decisionLog: null,
 
+  // What the project knows about itself, each a path from the root, or null when it keeps none. The
+  // agents read them, and the gate holds a branch to the boundaries. BOOTSTRAP.md agrees them with the
+  // developer, and creates the ones the project wants and does not have yet.
+  knowledge: {
+    // Architecture decision records, one Markdown file each with a Status line. Accepted ones hold
+    // like the rules. A job adds one only through a design the developer approved.
+    adrs: "docs/adr",
+    // The product's terms: what each means, and what the code calls it.
+    glossary: "docs/glossary.md",
+    // Which files may not import which, as a table: | Files | May not import | Why |. The gate fails a
+    // branch that adds an import breaking one. A job may not change it.
+    boundaries: "docs/architecture/boundaries.md",
+    // What the analyst learned from each job, and what the developer decided. A job may not change it.
+    lessons: "docs/factory-lessons.md",
+  },
+
   // The headings of the work issue form that the factory reads.
   // `item` names the registry item, `part` its part, `sources` the sections of the documents it builds.
   issueFields: { item: "Registry item", part: "Registry part", sources: "Source references" },

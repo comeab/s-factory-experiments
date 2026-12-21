@@ -558,6 +558,26 @@ const imports = (...paths) => paths.map((path) => `import { x } from "${path}";`
 /** What each demo job's planner drew, and what its branch would have: its changes and their imports. */
 const DESIGNS = {
   160: {
+    record: `# Saved carts live on the server
+
+Status: Accepted
+Issue: #160
+
+## Context
+
+A cart lives in the browser's storage today, so a customer who signs in on another device finds it
+empty, and support cannot see what was in it.
+
+## Decision
+
+The API keeps one cart per customer, in a table of its own. The web app reads and writes it through
+\`GET\` and \`PUT /cart\`, and merges the guest cart into it when the customer signs in.
+
+## Consequences
+
+The browser's storage holds a guest cart alone. A cart is personal data: it goes with the account
+when the account is deleted.
+`,
     plan: [
       "flowchart LR",
       '  login["web/src/auth/afterSignIn.ts"]:::changed -->|merges the guest cart| hook["web/src/cart/useCart.ts"]:::changed',
@@ -639,5 +659,71 @@ export function demoDesign(issue) {
     review: job.design === "review",
     why: job.designWhy ?? null,
     approved: Boolean(job.designApproved),
+    record: made?.record ?? null,
+  };
+}
+
+// ---- The lessons the demo's analysts proposed -------------------------------------------------
+
+const DEMO_LESSONS_LOG = `# Lessons for the factory
+
+## L-001 The gate ran the browser tests for a change to documents alone
+
+Status: applied
+From: #96 lesson 1, #99 lesson 2
+
+The gate's checks ran \`npx playwright test\` for a README change: 9 minutes for nothing. checks() now
+leaves the browser tests out when only \`docs/\` and \`*.md\` change.
+
+## L-002 Intake rated a currency change low risk
+
+Status: rejected
+From: #99 lesson 1
+Why: the risk was right; the bug came from a missing criterion, which L-003 covers
+
+Intake called the rounding change low risk, and the test environment found a wrong total.
+
+## L-003 A criterion about money names its rounding
+
+Status: accepted
+From: #101 lesson 1
+
+Intake asks, for a criterion with an amount, how it rounds, unless the issue says. The test after
+the merge found totals off by a cent on #101.
+`;
+
+const DEMO_PERFORMANCE = {
+  109: `LESSONS: 2
+
+## Lessons
+
+1. The planner named \`src/search/legacy.ts\` as the pattern to follow, and it was removed in
+   November: the builder lost a round finding the current one. plan.md's check could refuse a
+   pattern path that is not on main.
+2. The receipt totals were off by a cent again in the e-mail template. Same as L-003.
+`,
+  104: `LESSONS: 1
+
+## Lessons
+
+1. The architecture review asked to move the paging into a hook, then the next round's review asked
+   to move it back. A reviewer after round 1 checks only its own findings: say so in the prompt of a
+   second round, not only in reviewers.md.
+`,
+};
+
+/** The demo's lessons page: what its analysts proposed, and the log as the developer decided it. */
+export async function demoLessons() {
+  const { parseLessons, pendingLessons } = await import("./knowledge.mjs");
+  const jobs = Object.entries(DEMO_PERFORMANCE).map(([issue, performance]) => ({
+    issue: Number(issue),
+    title: demoJobs().find((one) => one.issue === Number(issue))?.title ?? "",
+    performance,
+  }));
+  return {
+    demo: true,
+    path: "docs/factory-lessons.md",
+    pending: pendingLessons(jobs, DEMO_LESSONS_LOG),
+    entries: parseLessons(DEMO_LESSONS_LOG),
   };
 }

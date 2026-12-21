@@ -76,6 +76,10 @@ export const DEFAULTS = {
   desires: "docs/desires",
   // A table of questions asked of the documents and their answers, or null.
   decisionLog: null,
+  // What the project knows about itself, which the agents read and the gate holds a branch to: each a
+  // path from the repository's root, agreed with the developer when the factory is adopted, or null
+  // when it keeps none. See knowledge.mjs.
+  knowledge: { adrs: null, glossary: null, boundaries: null, lessons: null },
   // The headings of the work issue form that the factory reads.
   issueFields: { item: "Registry item", part: "Registry part", sources: "Source references" },
 };
@@ -93,6 +97,7 @@ export function configure(own = {}) {
     proof: { ...DEFAULTS.proof, ...own.proof },
     surfaces: { ...DEFAULTS.surfaces, ...own.surfaces },
     design: { ...DEFAULTS.design, ...own.design },
+    knowledge: { ...DEFAULTS.knowledge, ...own.knowledge },
     registry: { ...DEFAULTS.registry, ...own.registry },
     issueFields: { ...DEFAULTS.issueFields, ...own.issueFields },
   };

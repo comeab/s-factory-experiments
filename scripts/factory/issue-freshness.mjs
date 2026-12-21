@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { config } from "./config.mjs";
+import { adrsIn } from "./knowledge.mjs";
 import {
   cited,
   decisionLogOf,
@@ -72,7 +73,7 @@ export const filesIn = (body) => [...new Set(body.match(FILE) ?? [])];
  * What moved since the issue was last known to be right. `stale` is what can make its text wrong, and
  * asks for a person; `moved` is what a reader should know, such as a dependency that is now done.
  */
-export function freshness(issue, { now, issues, records, files, changed, rewritten }) {
+export function freshness(issue, { now, issues, records, files, changed, rewritten, decisions = [] }) {
   const { at, confirmed: read } = baseline(issue);
   const built = [];
   const stale = [];
@@ -116,6 +117,14 @@ export function freshness(issue, { now, issues, records, files, changed, rewritt
     const tell = `${why}: #${number} ${other.title}`;
     if (loose) moved.push(`decided since, in ${tell}`);
     else stale.push(`a decision it does not mention closed, on ${tell}`);
+  }
+
+  // An architecture decision accepted since: one that names the issue may change how it is built.
+  for (const record of decisions) {
+    if (record.status !== "Accepted" || !since(record.at)) continue;
+    const tell = `${record.title} (${record.path})`;
+    if (record.issues.includes(issue.number)) stale.push(`an architecture decision that names it was accepted since: ${tell}`);
+    else moved.push(`an architecture decision was accepted since: ${tell}`);
   }
 
   stale.push(...(rewritten?.stale ?? []));
@@ -361,8 +370,18 @@ function world(issues) {
       kind: one.labels ? "issue" : "pull request",
     });
   }
+  const adrs = config().knowledge?.adrs;
+  const decisions = adrs
+    ? adrsIn(git("ls-tree", "-r", "--name-only", "origin/main", "--", adrs).split("\n").filter(Boolean), show).map(
+        (record) => ({
+          ...record,
+          at: new Date(git("log", "-1", "--format=%cI", "origin/main", "--", record.path)).toISOString(),
+        }),
+      )
+    : [];
   return {
     now: Date.now(),
+    decisions,
     issues: others,
     files: git("ls-tree", "-r", "--name-only", "origin/main").split("\n"),
     changed: (paths, since) =>

@@ -23,7 +23,9 @@ developer will build from it without opening the source.
 4. One rule per requirement. A table row with a field is a requirement, or part of one that names every
    field it covers. A list of coded values is one requirement that names them all. Say what is asked,
    not how. Keep the source's words where they carry meaning: names of fields, statuses, roles, labels.
-   A "must" stays a must; a "may", "should" or "proposed" says so.
+   A "must" stays a must; a "may", "should" or "proposed" says so. Where the project keeps a glossary
+   (`knowledge.glossary`), use its term for what the source names otherwise, and keep the source's word
+   beside it the first time.
 5. In the record, set aside each paragraph that asks for nothing, with its reason: context, the paper
    process as it is today, the problem a later section solves, an example, who asked and how. A paragraph
    that asks for something is never set aside because another repeats it: cite it.

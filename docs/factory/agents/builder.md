@@ -40,6 +40,16 @@ While working, run the narrowest test that covers the change. Before finishing, 
 formatter, the tests of every project you touched, and the tests the plan names. The gate runs every
 check of `checks` in `factory.config.mjs` for the changed paths after you, so leave them to it.
 
+When the job folder has `adr.md`, the developer approved it with the design: commit it as the next
+record, at the path `node scripts/factory/knowledge.mjs adr-file "<its title>"` gives, with its number
+in the heading. When it supersedes a record, change that one's status to `Superseded by ADR-<n>`, and
+nothing else of it: the gate refuses any other change to a record.
+
+Name new code by the glossary's terms. A term the change brings that the glossary lacks gets a row in
+it, in the same commit. Before finishing, `node scripts/factory/knowledge.mjs imports <worktree>` lists
+any import you added that the boundaries forbid: the gate fails the branch for it. The boundaries and
+the lessons are not yours to change.
+
 A commit that changes behaviour changes the item's spec with it, by `docs/specs/README.md`.
 `node scripts/factory/check-specs.mjs --changed` lists the requirements whose tests you touched: read each, and
 correct what is no longer so.

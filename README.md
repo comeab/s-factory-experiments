@@ -18,7 +18,7 @@ issue labelled `factory`, assigned to the developer
   plan ────── each acceptance criterion → where it goes and the test that proves it; the design as a diagram
   design ──── for a structural change: the developer approves the planned design, or sends it back
   build ◀─────────┐  commits on its own branch, in its own worktree
-  gate (script) ──┤  the repository's own checks for the changed paths, then the proof of its requirements
+  gate (script) ──┤  the repository's own checks for the changed paths, its import rules, then the proof of its requirements
   review ─────────┘  code, architecture; security and interface when the change touches them
   verify            every criterion against its evidence
   hand-over         pushes the branch and opens the pull request
@@ -33,7 +33,8 @@ the product's requirements. Each developer picks its look in the header: the cla
 moving across a themed floor (an **assembly line**, a **silent picture**, a **restaurant kitchen**, **mission
 control**, a **pit lane**, a **retro arcade**, a **metro map**, a **post office** or a **medieval guild**),
 with or without the faces of the crew. It shows what each running agent is doing and warns when one looks stuck, notifies the developer when a job needs them, offers an agent's
-questions as choices, draws the planned design and the built one with where they part,
+questions as choices, draws the planned design and the built one with where they part, takes the analyst's lessons
+for the developer to accept or reject,
 opens each pull request on a review brief, pauses, resumes, reruns and drops jobs,
 and charts the time and tokens of the line week by week. `FACTORY_DEMO=1 node scripts/factory/dashboard.mjs`
 shows them with made-up jobs.
@@ -101,7 +102,12 @@ Tell your agent, in the target repository:
 
 [`BOOTSTRAP.md`](BOOTSTRAP.md) has it read the target's CI, test runners, rules, issue forms and
 deployment, copy the factory's files, write `factory.config.mjs` from
-[`factory.config.example.mjs`](factory.config.example.mjs), and open one pull request. Then a developer
+[`factory.config.example.mjs`](factory.config.example.mjs), and open one pull request. On the way,
+`scripts/factory/survey.mjs` finds where the target keeps its architecture decisions, its glossary and
+the rules of which code may import which, and which checks guard it: formatter, linter, type check,
+hooks before a commit and a push, commit messages, secrets, dependencies. The developer agrees the paths,
+which the agents then read and the gate holds a branch to, and picks the missing checks the survey
+proposes for the target's stack, added in a pull request of their own. Then a developer
 labels an issue and runs `/factory run`.
 
 ## Layout

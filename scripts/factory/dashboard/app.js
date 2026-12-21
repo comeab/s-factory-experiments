@@ -1,4 +1,5 @@
-// The dashboard's page: the board at #board, a job at #<issue>, one of its files at #<issue>/<path>.
+// The dashboard's page: the board at #board, a job at #<issue>, one of its files at #<issue>/<path>,
+// and the lessons for the factory at #lessons.
 import { activityView, nowLine } from "./activity.js";
 import { faceFor } from "./crew.js";
 import { designView } from "./design.js";
@@ -13,6 +14,7 @@ import {
   stationOf,
   thousands,
 } from "./line.js";
+import { lessonsLink, lessonsPage } from "./lessons.js";
 import { applyLook, bindLook, crewStrip, currentLook, faceNode } from "./look.js";
 import { bindNotifications, markTab, notifyChanges } from "./notify.js";
 import { numbersLink, numbersPage, stageList } from "./numbers.js";
@@ -625,7 +627,7 @@ function column({ name }, jobs) {
   );
 }
 
-function board(jobs, texts, requirements, factory) {
+function board(jobs, texts, requirements, factory, lessons) {
   const descriptions = textsLink(texts);
   const { labels, requireReady } = factory;
   const hint =
@@ -654,13 +656,13 @@ function board(jobs, texts, requirements, factory) {
   lanes.style.setProperty("--lanes", widths("minmax(13rem, 1fr)", "minmax(7rem, 0.4fr)"));
   lanes.style.setProperty("--phone-lanes", widths("80vw", "7rem"));
   const crew = look.faces ? crewStrip(jobs, look) : null;
-  return [hint, crew, lanes, descriptions, requirementsLink(requirements), numbersLink()].filter(
+  return [hint, crew, lanes, descriptions, requirementsLink(requirements), numbersLink(), lessonsLink(lessons)].filter(
     Boolean,
   );
 }
 
 /** Under a theme's floor: the jobs that wait on the developer, as cards to answer them on. */
-function tray(jobs, texts, requirements, scene) {
+function tray(jobs, texts, requirements, scene, lessons) {
   const yours = jobs
     .filter(
       (job) =>
@@ -682,6 +684,7 @@ function tray(jobs, texts, requirements, scene) {
     textsLink(texts),
     requirementsLink(requirements),
     numbersLink(),
+    lessonsLink(lessons),
   ].filter(Boolean);
 }
 
@@ -803,8 +806,8 @@ let turns = 0;
 async function render() {
   turns += 1;
   const turn = turns;
-  const [jobs, texts, requirements, factory] = await Promise.all(
-    ["/api/jobs", "/api/texts", "/api/requirements", "/api/factory"].map(async (path) =>
+  const [jobs, texts, requirements, factory, lessons] = await Promise.all(
+    ["/api/jobs", "/api/texts", "/api/requirements", "/api/factory", "/api/lessons"].map(async (path) =>
       (await fetch(path)).json(),
     ),
   );
@@ -817,23 +820,26 @@ async function render() {
   const job = jobs.find((one) => one.issue === Number(issue));
   const onTexts = location.hash === "#texts";
   const onNumbers = location.hash === "#numbers";
+  const onLessons = location.hash === "#lessons";
   const [, onRequirements, item] =
     /^#(requirements)(?:\/(.+))?$/.exec(decodeURI(location.hash)) ?? [];
   look = currentLook(factory.dashboard);
   const scene = await applyLook(look);
-  const onBoard = !job && !onTexts && !onRequirements && !onNumbers;
+  const onBoard = !job && !onTexts && !onRequirements && !onNumbers && !onLessons;
   const floor = onBoard ? scene : null;
   const nodes = job
     ? await jobPage(job, path)
     : onNumbers
       ? numbersPage(await (await fetch("/api/numbers")).json())
+      : onLessons
+      ? lessonsPage(lessons, redraw)
       : onTexts
       ? textsPage(texts)
       : onRequirements
         ? requirementsPage(requirements, item)
         : floor
-          ? tray(jobs, texts, requirements, floor)
-          : board(jobs, texts, requirements, factory);
+          ? tray(jobs, texts, requirements, floor, lessons)
+          : board(jobs, texts, requirements, factory, lessons);
 
   // A slower answer for a page already left is dropped.
   if (turn !== turns) return;
@@ -852,7 +858,7 @@ async function render() {
   const focused = active?.id ? `#${active.id}` : href && `a[href="${CSS.escape(href)}"]`;
   const caret = active?.tagName === "TEXTAREA" && [active.selectionStart, active.selectionEnd];
   shown = next.innerHTML;
-  document.body.classList.toggle("wide", !job && !onTexts && !item && !onNumbers);
+  document.body.classList.toggle("wide", !job && !onTexts && !item && !onNumbers && !onLessons);
   view.replaceChildren(...next.childNodes);
   const again = focused && view.querySelector(focused);
   again?.focus({ preventScroll: true });

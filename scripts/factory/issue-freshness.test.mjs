@@ -193,3 +193,20 @@ test("age alone is told apart from evidence", () => {
   const late = [comment("Use A5.", "2026-12-15T09:00:00Z")];
   assert.equal(check({ ...old, comments: late }).aged, false);
 });
+
+test("an architecture decision accepted since is told, and one that names the issue makes it stale", () => {
+  const record = (fields) => ({
+    path: "docs/adr/0007-carts.md",
+    title: "Carts live on the server",
+    status: "Accepted",
+    issues: [],
+    at: "2026-12-15T00:00:00.000Z",
+    ...fields,
+  });
+  const told = check({}, { decisions: [record({}), record({ at: "2026-12-01T00:00:00.000Z" }), record({ status: "Proposed" })] });
+  assert.equal(told.fresh, true);
+  assert.deepEqual(told.moved, ["an architecture decision was accepted since: Carts live on the server (docs/adr/0007-carts.md)"]);
+  const named = check({}, { decisions: [record({ issues: [7] })] });
+  assert.equal(named.fresh, false);
+  assert.match(named.stale[0], /^an architecture decision that names it was accepted since/);
+});

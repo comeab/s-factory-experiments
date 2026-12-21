@@ -58,8 +58,10 @@ rest.
   errors it can raise, and what each caller does with them. Null and empty values, limits, time zones,
   ordering, and the first and last of a list are where it breaks.
 - **The repository's rules.** The files `rules` lists in `factory.config.mjs`, the nearest `AGENTS.md` to
-  each changed file, and the accepted architecture decisions it touches. A broken rule is a finding that
-  names the rule and the line that says it.
+  each changed file, and the accepted architecture decisions it touches (`node scripts/factory/knowledge.mjs
+  adrs`). A broken rule is a finding that names the rule and the line that says it.
+- **Names.** A second name for a concept the glossary names, or a term used in another sense, is a
+  finding: the next reader takes them for two things.
 - **Evidence.** Each criterion has a test that fails without the change: open it and read what it asserts.
   A criterion with none, or with a test that asserts something weaker, is a finding.
 
@@ -103,6 +105,10 @@ the one the branch has, read from its diff and its imports, and where the branch
 file the plan did not draw, an import it has no arrow for, or a file done otherwise than planned is
 where to look first: it is either a better design, which the plan should have drawn, or a seam the
 builder crossed. Say which in a note; it is a finding only when it meets the rules below.
+
+The boundaries file holds which code may import which, and the gate already fails a branch that breaks
+one. A seam the branch crosses that no rule covers yet, and that should not be crossed, is a note
+proposing the rule, for a person to add.
 
 Report at most three, the strongest first. Each names the files, what is hard today, the change in
 plain words, the test that holds the behaviour still, and what the next change there will not have to

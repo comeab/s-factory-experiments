@@ -244,6 +244,15 @@ export function decide(job, read, tree) {
       require(section(read("plan.md"), "Tasks"), "plan.md has no ## Tasks for the builder");
       const problem = designProblem(read("plan.md"));
       require(!problem, problem);
+      // A decision record is a person's to accept: the plan that drafts one waits with its design.
+      if (read("adr.md") !== null && !job.designApproved) {
+        return {
+          stage: "needs-design",
+          why: "the planned design, and the decision it records, wait for you: plan.md, adr.md",
+          design: "review",
+          designWhy: job.design === "review" ? job.designWhy : "the plan records an architecture decision",
+        };
+      }
       if (job.design === "review" && !job.designApproved) {
         return { stage: "needs-design", why: "the planned design waits for you: plan.md" };
       }

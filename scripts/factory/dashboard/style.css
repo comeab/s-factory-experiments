@@ -1487,3 +1487,70 @@ button.notify:disabled {
 .as-planned {
   color: var(--status-success-fg);
 }
+
+/* ---- The lessons for the factory, at #lessons ---------------------------------------------- */
+
+.lessons {
+  display: grid;
+  gap: var(--space-15);
+  max-width: 60rem;
+  padding: 0;
+  list-style: none;
+}
+.lesson {
+  padding: var(--space-15) var(--space-2);
+  border: var(--border-width-hairline) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-page);
+}
+.lesson .meta,
+.lesson h4 {
+  margin: 0 0 var(--space-05);
+}
+.lesson.rejected h4 {
+  color: var(--text-secondary);
+}
+.lesson .reject {
+  display: flex;
+  flex: 1 1 22rem;
+  gap: var(--space-1);
+}
+.lesson .reject input {
+  flex: 1;
+  min-height: var(--tap-target-min);
+  padding-inline: var(--space-1);
+  border: var(--border-width-hairline) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-page);
+  color: inherit;
+  font: var(--text-body);
+}
+.lesson-group {
+  margin: var(--space-2) 0;
+}
+.lessons-heading {
+  margin-top: var(--space-25);
+}
+.lesson-group > summary {
+  font: var(--text-label);
+  cursor: pointer;
+}
+
+/* The decision record a plan drafted, beside its design. */
+.record {
+  max-width: 60rem;
+  margin: var(--space-2) 0;
+  padding: var(--space-15) var(--space-2);
+  border-left: 3px solid var(--border-default);
+  background: var(--surface-sunken);
+}
+.record h3 {
+  margin-top: 0;
+}
+.record .prose :is(h3, h4, h5, h6) {
+  margin: var(--space-15) 0 var(--space-05);
+  font-size: 1rem;
+}
+.record .prose p {
+  margin: var(--space-05) 0;
+}

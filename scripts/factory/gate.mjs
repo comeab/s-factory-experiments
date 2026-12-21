@@ -9,13 +9,14 @@
 // costs the builder a round. Exit 2 means the machine is not ready: nothing is written, and the job
 // waits where it is.
 import { spawnSync } from "node:child_process";
-import { closeSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { surfacesOf, testChanges } from "./changes.mjs";
 import { config } from "./config.mjs";
+import { brokenIn, brokenLine, changesOf, knowledge, rewrittenAdrs } from "./knowledge.mjs";
 import { Refused } from "./pipeline.mjs";
 import { lastProof, proofSection, prove, requirementsOf, snapshot, touchedBy } from "./proof.mjs";
 import { leaveOnSignals, servicesNeeded, startServices } from "./services.mjs";
@@ -27,8 +28,20 @@ const TAIL = 60;
  * What judges a branch, and what instructs the agents (`protected`). A branch that changes one of
  * these cannot be judged by it, so that work is a person's.
  */
-export const protectedPaths = (paths) =>
-  paths.filter((path) => config().protected.some((prefix) => path.startsWith(prefix)));
+export const protectedPaths = (paths) => {
+  // The boundaries judge a branch's imports, and the lessons are the developer's decisions.
+  const { boundaries, lessons } = knowledge();
+  const exact = [boundaries, lessons].filter(Boolean);
+  return paths.filter(
+    (path) => config().protected.some((prefix) => path.startsWith(prefix)) || exact.includes(path),
+  );
+};
+
+/** Whether a branch adds the decision record its plan drafted, when the project keeps them. */
+export const recordMissing = (drafted, changes) => {
+  const folder = knowledge().adrs?.replace(/\/+$/, "");
+  return Boolean(drafted && folder && !changes.some(({ status, path }) => status === "A" && path.startsWith(`${folder}/`)));
+};
 
 /**
  * The checks the changed paths need, as [name, command], run one after another: side by side they
@@ -111,9 +124,11 @@ export function report({
   tests,
   results,
   proof = null,
+  broken = [],
+  unrecorded = false,
 }) {
   const failed = results.filter((result) => !result.passed);
-  const pass = failed.length + conflicts.length + guarded.length === 0;
+  const pass = failed.length + conflicts.length + guarded.length + broken.length === 0 && !unrecorded;
   return [
     `GATE: ${pass ? "PASS" : "FAIL"}\nCOMMIT: ${commit}\nSURFACES: ${surfaces.join(", ") || "none"}`,
     results.length > 0 &&
@@ -128,6 +143,10 @@ export function report({
       `## Conflicts with origin/main\n\nMerge \`origin/main\` into the branch and resolve:\n\n${conflicts.map((p) => `- ${p}`).join("\n")}`,
     guarded.length > 0 &&
       `## Protected files changed\n\nA factory job may not change these. Restore them, or report the build as BLOCKED:\n\n${guarded.map((p) => `- ${p}`).join("\n")}`,
+    broken.length > 0 &&
+      `## Imports that break a boundary\n\nThe branch adds these, and ${knowledge().boundaries} forbids them. Reach what they need another way, or report the build as BLOCKED when the plan needs them:\n\n${broken.map((one) => `- ${one}`).join("\n")}`,
+    unrecorded &&
+      `## Decision record missing\n\nThe plan drafted \`adr.md\`, and the developer approved it with the design. Add it to ${knowledge().adrs}/ as the next record: \`node scripts/factory/knowledge.mjs adr-file "<title>"\` gives its path.`,
     proof,
     tests.length > 0 &&
       `## Tests to account for\n\nThese were there before and are gone, stand aside or ask for something else. The gate cannot tell\nwhy: the builder says in build.md, and the code reviewer checks it.\n\n${tests.map((t) => `- ${t}`).join("\n")}`,
@@ -150,7 +169,16 @@ async function gate(issue) {
   const diff = (...options) =>
     git(worktree, "diff", "--no-renames", ...options, "origin/main...HEAD");
   const paths = diff("--name-only").split("\n");
-  const guarded = protectedPaths(paths);
+  const changes = changesOf((...args) => git(worktree, ...args));
+  // What a branch changes in an accepted decision, besides its status, is a person's to change.
+  const linesOf = (path) =>
+    git(worktree, "diff", "--no-renames", "-U0", "--no-color", "origin/main...HEAD", "--", path)
+      .split("\n")
+      .filter((line) => /^[+-](?![+-]{2} )/.test(line))
+      .map((line) => line.slice(1));
+  const guarded = [...protectedPaths(paths), ...rewrittenAdrs(changes, linesOf)];
+  const broken = (await brokenIn(worktree)).map((one) => brokenLine(one));
+  const unrecorded = recordMissing(existsSync(join(job.folder, "adr.md")), changes);
 
   const { touched, removed } = touchedBy(
     requirementsOf(snapshot(worktree, "HEAD")),
@@ -182,7 +210,7 @@ async function gate(issue) {
   }
   const tests = testChanges(diff("--unified=0", "--no-ext-diff", "--no-color"));
   const surfaces = surfacesOf(paths);
-  const text = report({ commit, surfaces, conflicts, guarded, tests, results, proof });
+  const text = report({ commit, surfaces, conflicts, guarded, tests, results, proof, broken, unrecorded });
   writeFileSync(join(folder, "checks.md"), text);
   console.log(text.split("\n", 1)[0]);
   process.exitCode = text.startsWith("GATE: PASS") ? 0 : 1;

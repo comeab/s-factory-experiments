@@ -491,6 +491,7 @@ function feedback(job, words) {
   // A plan made again is a design to see again.
   if (change.stage === "plan") {
     retire(job, "plan.md");
+    retire(job, "adr.md");
     delete job.designApproved;
   }
   if (change.stage === "test") retire(job, "test.md");

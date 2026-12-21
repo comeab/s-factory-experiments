@@ -18,8 +18,9 @@ import { activityOf } from "./activity.mjs";
 import { brief, hasBrief } from "./brief.mjs";
 import { config } from "./config.mjs";
 import { hasEnvironment } from "./deployed.mjs";
-import { demoDesign, demoFolder, demoHistory, demoJobs } from "./demo.mjs";
+import { demoDesign, demoFolder, demoHistory, demoJobs, demoLessons } from "./demo.mjs";
 import { driftOf } from "./design.mjs";
+import { knowledge } from "./knowledge.mjs";
 import { byStage, total, trends } from "./numbers.mjs";
 import { ASKING, controlsFor, header, Refused, section, stoppedIn } from "./pipeline.mjs";
 import { pullIn, question as pullQuestion, unsent } from "./pull.mjs";
@@ -282,6 +283,8 @@ export function designOf(job) {
     review: job.design === "review",
     why: job.designWhy ?? null,
     approved: Boolean(job.designApproved),
+    // The decision record the plan drafted, which the developer approves with the design.
+    record: readerOf(job)("adr.md"),
   };
 }
 
@@ -485,9 +488,33 @@ async function textOf(request) {
     : "x".repeat(LONGEST_ANSWER + 1);
 }
 
+/**
+ * The lessons the analysts proposed and the log, at GET /api/lessons; a decision on one, at POST, as
+ * JSON { which, decision, why }. It writes the lessons file of the main checkout, for the developer
+ * to commit.
+ */
+export async function lessons(method, body = "") {
+  const json = (value) => ({ status: 200, type: "application/json", body: JSON.stringify(value) });
+  const plain = (status, text) => ({ status, type: "text/plain", body: text });
+  if (DEMO) return method === "GET" ? json(await demoLessons()) : plain(409, "This is the demo: nothing is kept.");
+  const path = knowledge().lessons;
+  if (!path) return method === "GET" ? json({ path: null, pending: [], entries: [] }) : plain(404, "Not found");
+  const { decideIn, pendingIn } = await import("./lessons.mjs");
+  if (method === "GET") return json({ path, ...pendingIn() });
+  try {
+    const { which, decision, why } = JSON.parse(body || "{}");
+    return plain(200, decideIn(String(which ?? ""), String(decision ?? ""), why ? String(why).trim() : null));
+  } catch (error) {
+    if (error instanceof Refused) return plain(409, error.message);
+    if (error instanceof SyntaxError) return plain(400, "Not a decision.");
+    throw error;
+  }
+}
+
 async function handle(request) {
   if (!allowed(request)) return { status: 403, type: "text/plain", body: "Forbidden" };
   const path = decodeURI(new URL(request.url, "http://localhost").pathname);
+  if (path === "/api/lessons") return lessons(request.method, request.method === "POST" ? await textOf(request) : "");
   if (request.method === "GET") return respond(path);
   const [, issue, kind] = /^\/api\/jobs\/(\d+)\/(answer|control)$/.exec(path) ?? [];
   if (kind === "answer") return answer(issue, await textOf(request));

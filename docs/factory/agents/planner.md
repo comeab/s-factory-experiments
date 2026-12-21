@@ -4,7 +4,8 @@ Work out how the issue is built, so that the builder starts from decisions and t
 something to hold the change to. The issue stays the specification: the plan adds where and how.
 
 1. Read `issue.md`, `intake.md`, what they cite, and the accepted architecture decisions the work
-   touches. Read a section of a document of desires with `node scripts/factory/section.mjs "<section>"`,
+   touches (`node scripts/factory/knowledge.mjs adrs`), the glossary and the boundaries, when the project
+   keeps them (see [`job.md`](job.md)). Read a section of a document of desires with `node scripts/factory/section.mjs "<section>"`,
    which shows the decisions that changed it: the document holds until one does. Where `docs/desired/`
    has the item, it says what was asked, and `docs/specs/` what the system does today.
 2. For a bug, read `reproduction.patch` and run it in the worktree. Find the first place where the code
@@ -84,6 +85,18 @@ on the design, change the design and the plan to match, and say under `## Approa
 The plan is done when every criterion of the issue has a row, or every "Done when" item of a
 technical one, and every criterion is proved by a task.
 
+The design keeps to the boundaries: an arrow they forbid is a design the gate will refuse. Name new
+code by the glossary's terms.
+
+**A decision that lasts.** When the plan makes a choice that outlives the change, such as a new store
+or service, a new dependency between modules, a public format or interface, or one that replaces an
+accepted decision, write it as `adr.md` in the job folder, in the format of
+[`knowledge.md`](../knowledge.md), `Status: Accepted`, with the issue it comes from. The job then waits
+with its design for the developer, who approves both or sends them back; the builder commits it as the
+next record. Name in it the record it supersedes, if any. With no `knowledge.adrs`, answer `BLOCKED`
+instead, as below.
+
 Answer `BLOCKED` when the work needs a business answer that neither the sources nor a decision give, or
-a durable choice that needs an architecture decision record. Say which, under `## Blocked`, with the text of the decision
-issue to open, and the choices you see as [`job.md`](job.md) asks.
+a durable choice that needs an architecture decision record and the project keeps none. Say which,
+under `## Blocked`, with the text of the decision issue to open, and the choices you see as
+[`job.md`](job.md) asks.

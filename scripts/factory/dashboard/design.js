@@ -2,7 +2,7 @@
 // arrows, with where the branch left the plan marked on both. The server reads both designs
 // (design.mjs); this lays them out in layers along the arrows and draws them as SVG, styled by class,
 // so the page's policy against inline styles holds.
-import { el } from "./dom.js";
+import { el, markdown } from "./dom.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const CHAR = 7.3; // the width of a character of the labels, at their size
@@ -575,6 +575,21 @@ export function designView(data, job) {
     planned
       ? diagram(planned, "As planned, in plan.md", { flags: plannedFlags })
       : el("p", {}, "The plan drew no design."),
+    data.record
+      ? el(
+          "section",
+          { className: "record" },
+          el("h3", {}, "The decision it records, in adr.md"),
+          el(
+            "p",
+            { className: "meta" },
+            data.approved
+              ? "You approved it with the design: the builder commits it as the project's next architecture decision record."
+              : "Approving the design accepts it too: the builder then commits it as the project's next architecture decision record.",
+          ),
+          markdown(data.record),
+        )
+      : null,
     built
       ? diagram(built, "As built, from the branch's diff and imports", { flags: builtFlags, odd })
       : job.round > 0

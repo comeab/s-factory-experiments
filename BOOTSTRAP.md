@@ -3,10 +3,10 @@
 The procedure an agent follows to bring this factory into a repository, the **target**. You copy its
 files, write the target's `factory.config.mjs`, point the agents' procedures at the target's own rules,
 and open one pull request a person reviews. The factory's code stays as it is: everything specific to the
-target goes in the config and in the few places step 5 names.
+target goes in the config and in the few places step 6 names.
 
 Work on a branch of the target, `chore/<issue>-software-factory` or the target's own branch rule. Push
-nothing and open nothing before step 8.
+nothing and open nothing before step 9.
 
 ## 1. Read the target
 
@@ -26,6 +26,11 @@ Read, and note what you find, for the config:
   synthetic user signs in there.
 - **Desires**: requirement documents, product briefs, the registry of what is to be built if there is
   one, and any table of questions and answers about them.
+- **What it knows and what guards it**: `node scripts/factory/survey.mjs <target>`, from this
+  repository, lists where the target keeps architecture decisions, its terms and the rules of what may
+  import what, and the checks it has: formatter, linter, type check, hooks before a commit and a push,
+  commit messages, secrets, dependencies. For what it lacks, it proposes a path or a check that fits its
+  stack. It changes nothing; step 4 takes it to the developer.
 
 Done when you can answer every field of `factory.config.example.mjs` from what you read, or know that
 the target has nothing for it.
@@ -77,12 +82,55 @@ with the target's answer from step 1. A field the target has nothing for takes t
   own paths.
 - **`surfaces`**: the paths whose change needs a security or interface review in the target: its
   authentication, access rules, dependency manifests and settings; its screens and styles.
-- **`registry`, `groups`, `documents`, `desires`, `decisionLog`, `issueFields`**: see step 6.
+- **`registry`, `groups`, `documents`, `desires`, `decisionLog`, `issueFields`**: see step 7.
+- **`knowledge`**: see step 4.
 
 Done when `node -e 'import("./scripts/factory/config.mjs").then(m => console.log(Object.keys(m.config())))'`
 prints the fields without an error, and every value in the file came from the target.
 
-## 4. Check the conventions
+## 4. Agree what the project keeps, and what guards it
+
+Take the survey of step 1 to the developer, and let them decide. Ask once, with every proposal
+listed, the survey's table as it printed it: what they decline stays out.
+
+**Knowledge.** [`docs/factory/knowledge.md`](docs/factory/knowledge.md) says what each file is for and
+who reads it. For each of `adrs`, `glossary`, `boundaries` and `lessons`, the developer accepts the
+path found, the one proposed, another of theirs, or none:
+
+- A path the target has: set it in `knowledge`, and read the file to check that the factory reads it as
+  the target meant: `node scripts/factory/knowledge.mjs` says what it found.
+- A path proposed and accepted: set it, and write the starting file `knowledge.md` gives for it, in
+  this pull request. For `boundaries`, write only rules that `main` keeps today, and check each with a
+  search: the gate reads new imports alone, and an old one would fall on the first branch that edits
+  its file.
+- A tool of the target's that already holds its imports: leave `boundaries` out, and keep the tool in
+  `checks`.
+- Declined: leave the field out.
+
+**Checks.** For each check the survey found missing, the developer says whether the target takes it.
+What they choose changes the target's own tooling, so it goes in a pull request of its own, before
+this one or beside it, by the target's rules:
+
+- Add each one to CI first, and to a hook only if it is fast: the formatter, the linter and a secret
+  scan on the staged files before a commit, in seconds; the type check and the unit tests of what changed
+  before a push; everything else in CI.
+- A check must pass on `main` the day it is added. Format the whole code in a commit of its own; start
+  a linter from its recommended rules, and turn off, in its config, each rule `main` breaks, listed in
+  the pull request as debt to pay. A rule switched on later fixes what it finds in the same change.
+- Pin each tool's version in the target's manifest or config, so a hook and CI run the same one.
+- The factory's builder commits in worktrees, so the hooks run for it too: it installs the dependencies
+  first (`install`), and a hook that needs more than those, such as a binary on the developer's
+  machine, says how to get it in the target's contributing guide.
+
+Then, in this pull request, `checks` runs what CI runs now, the new checks included once their pull
+request merged, and `protected` lists the files that hold them: the hooks (`.husky/`, `lefthook.yml`,
+`.pre-commit-config.yaml`), the linter's and the formatter's configs, `boundaries` and `lessons`.
+
+Done when every field of `knowledge` is set or left out by the developer's choice, each file it names
+exists, `node scripts/factory/knowledge.mjs` reads them, and the checks they chose have a pull request
+of their own.
+
+## 5. Check the conventions
 
 `scripts/factory/conventions.mjs` holds Conventional Commits and `<type>/<issue>-<words>` branches. When
 the target's rules differ, set `conventions: { title(text), branch(name) }` in the config, each answering
@@ -91,7 +139,7 @@ the target's rules differ, set `conventions: { title(text), branch(name) }` in t
 Done when a branch name and a pull request title written by the target's rules pass the config's
 conventions.
 
-## 5. Point the agents at the target's rules
+## 6. Point the agents at the target's rules
 
 The procedures in `docs/factory/agents/` hold no project's rules: they read `rules`, `deployment` and the
 rest of the config. Change them only where the target needs more than the config gives, and keep each
@@ -106,7 +154,7 @@ change to one line where you can:
 Done when no procedure names a path, command or rule the target does not have
 (`grep -rn "docs/\|scripts/\|\.md" docs/factory/agents` and check each hit exists).
 
-## 6. Requirements: start where the target is
+## 7. Requirements: start where the target is
 
 The pipeline from issue to pull request needs none of this. The requirement side (specs, desires, proof,
 the dashboard's map) needs a registry:
@@ -133,7 +181,7 @@ their READMEs, and fill in as work merges and `/factory formalize` runs.
 Done when `node scripts/factory/check-specs.mjs` and `node scripts/factory/desired.mjs check` exit 0, and
 `node scripts/factory/desired.mjs sources` lists every source you expected.
 
-## 7. Prove it runs
+## 8. Prove it runs
 
 In the target:
 
@@ -143,7 +191,8 @@ In the target:
    Requirements page with the registry's items in their groups. Choose each theme in the header: none
    says it did not load. Stop the server you started.
 4. When `services` is set: `node scripts/factory/services.mjs <one test command that needs it>`.
-5. `node scripts/factory/proof.mjs`, once a spec exists: every cited test runs, and `.factory/proof.json`
+5. When `knowledge` is set: `node scripts/factory/knowledge.mjs`, which reads each file it names.
+6. `node scripts/factory/proof.mjs`, once a spec exists: every cited test runs, and `.factory/proof.json`
    is written.
 
 Create the labels `labels` names, when the target lacks them:
@@ -153,7 +202,7 @@ labels are visible to the whole team.
 
 Done when every command above exits 0 (or the developer chose to skip one, and the pull request says so).
 
-## 8. Open the pull request
+## 9. Open the pull request
 
 One pull request, by the target's rules, saying:
 
@@ -161,7 +210,9 @@ One pull request, by the target's rules, saying:
   never changes what judges it;
 - every config value, and where in the target it came from;
 - what was not set up, and why: no deployment, no services, no registry yet;
-- the commands of step 7 and what they printed.
+- the knowledge paths the developer agreed, those declined, and the checks they chose, with the pull
+  request that adds them;
+- the commands of step 8 and what they printed.
 
 Done when the pull request is open and a person is asked to review it. The factory does not run on any
 issue before it merges.
@@ -174,4 +225,4 @@ The target's copy is the target's: it may hold local changes. To bring in a newe
    (`diff -r`), from the commit the target last took, which its pull request names.
 2. Take each change whose reason applies to the target; keep the target's own changes, and add new config
    fields with the target's values, and new packages of `package.json`.
-3. Run step 7 again, and open a pull request that names this repository's commit.
+3. Run step 8 again, and open a pull request that names this repository's commit.

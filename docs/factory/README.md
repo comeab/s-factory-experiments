@@ -20,7 +20,8 @@ issue: assigned to you, labelled labels.factory (and labels.ready when requireRe
   design ───── a structural change, or one the issue or the project asks for →
                the developer approves the planned design, or sends it back to the planner
   build ◀────────────┐  commits on <type>/<issue>-<slug>, in a worktree of its own
-  gate (script) ─────┤  the checks that config.checks(paths) gives for the changed paths
+  gate (script) ─────┤  the checks that config.checks(paths) gives for the changed paths, the
+                     │  project's boundaries, and the decision record the plan drafted
   review ────────────┘  code; architecture; security or interface when intake expects the change to
                         touch them, or the gate finds that it does
   verify               every criterion against its evidence
@@ -76,6 +77,27 @@ done otherwise than planned, and an import between drawn files that the plan has
 job's Design page draws both, the review brief says where they part, and `job design <issue>` prints them
 as Mermaid. The architecture reviewer starts from it. Imports are followed in JavaScript and TypeScript;
 in other languages the built design shows the changed files alone.
+
+## What the project knows
+
+Four files of the project, versioned with its code, that the agents read and the gate holds a branch
+to, each at the path `knowledge` in `factory.config.mjs` gives, agreed with the developer when the
+factory is adopted ([`knowledge.md`](knowledge.md) has their formats):
+
+- **Architecture decision records.** The accepted ones hold like the rules: the planner follows them
+  and the reviewers find a change that breaks one. When a plan makes a choice that lasts, it drafts the
+  record, and the job waits with its design for the developer to approve both; the builder commits it
+  as the next record, and the gate fails a branch that leaves it out or rewrites an accepted one. An
+  accepted record that names an open issue makes the sync read that issue again.
+- **The glossary.** The product's terms, what each means and what the code calls it, so that the
+  requirements, the issues and the code say the same thing. The code review finds a second name for
+  one concept.
+- **The boundaries.** Which code may not import which, as a table of globs. The gate fails a branch that
+  adds an import breaking one; a job may not change the table.
+- **The lessons.** What the analyst learned from each delivered job waits for the developer, on the
+  dashboard's Lessons page or with `knowledge.mjs lesson`: accepted, joined to a lesson logged already,
+  or rejected with a reason. Each decision goes to the log, for the developer to commit; the analyst
+  reads it, and does not propose again what was rejected.
 
 ## What the factory never does
 
@@ -144,6 +166,9 @@ What it does for the developer beyond the board:
   build, the one the branch has, with where they part marked on both and listed below. A job that waits
   for its design to be approved opens on it, with the approval beside the question (see "The design"
   above). The drawing follows the arrows from left to right, or top to bottom when the page is narrow.
+- **Lessons for the factory.** "See the lessons" lists what the analysts proposed, each with the job
+  it comes from, to accept, join to the lesson it repeats, or reject with a reason, and the log of
+  those accepted and still to make, made, and rejected (see "What the project knows" above).
 - **The developer steers.** A running job can be paused, and resumed later; a job that stopped after its
   last round can be run again from the stage it stopped in, the files that stage wrote set aside; any job
   but a finished one can be dropped. The dashboard only writes the request, as `request.json` in the job's
@@ -351,6 +376,8 @@ last the whole run.
 | The agents | [`intake`](agents/intake.md), [`planner`](agents/planner.md), [`builder`](agents/builder.md), [`reviewers`](agents/reviewers.md), [`verifier`](agents/verifier.md), [`analyst`](agents/analyst.md), [`tester`](agents/tester.md), [`sync`](agents/sync.md), [`formalizer`](agents/formalizer.md), [`formal checker`](agents/formal-checker.md) |
 | Tokens, and the numbers of a job | `scripts/factory/tokens.mjs`, `scripts/factory/numbers.mjs` |
 | What a running job's agents are doing | `scripts/factory/activity.mjs`, `scripts/factory/dashboard/activity.js` |
+| What the project knows: decisions, terms, boundaries, lessons | [`knowledge.md`](knowledge.md), `scripts/factory/knowledge.mjs`, `scripts/factory/lessons.mjs` |
+| What a repository has for the factory, read when it is adopted | `scripts/factory/survey.mjs` |
 | Jobs, texts and worktrees, ignored by Git | `.factory/` in the main checkout |
 
 The agents run in Claude Code, from `.claude/`, or in GitHub Copilot, from `.github/agents/` and
