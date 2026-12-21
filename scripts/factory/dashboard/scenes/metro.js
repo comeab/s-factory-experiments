@@ -108,6 +108,7 @@ const SAYS = {
   "handed-over": (n) => `#${n} held at Hand-over for a crew change.`,
   "needs-info": (n) => `Signal at red: #${n} has a question for you.`,
   "needs-human": (n) => `Signal failure: #${n} needs you.`,
+  "needs-design": (n) => `Signal at red: #${n}'s route plan needs you.`,
   merged: (n) => `#${n} arrives at Main Central.`,
   test: (n) => `#${n} runs on to Test Park.`,
   analysis: (n) => `#${n} checked at the depot.`,

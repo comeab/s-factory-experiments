@@ -15,7 +15,8 @@ fact about a repository lives in one `factory.config.mjs`.
 ```text
 issue labelled `factory`, assigned to the developer
   intake ──── is the text still true and ready? questions go on the issue; a bug gets a failing test
-  plan ────── each acceptance criterion → where it goes and the test that proves it
+  plan ────── each acceptance criterion → where it goes and the test that proves it; the design as a diagram
+  design ──── for a structural change: the developer approves the planned design, or sends it back
   build ◀─────────┐  commits on its own branch, in its own worktree
   gate (script) ──┤  the repository's own checks for the changed paths, then the proof of its requirements
   review ─────────┘  code, architecture; security and interface when the change touches them
@@ -32,7 +33,8 @@ the product's requirements. Each developer picks its look in the header: the cla
 moving across a themed floor (an **assembly line**, a **silent picture**, a **restaurant kitchen**, **mission
 control**, a **pit lane**, a **retro arcade**, a **metro map**, a **post office** or a **medieval guild**),
 with or without the faces of the crew. It shows what each running agent is doing and warns when one looks stuck, notifies the developer when a job needs them, offers an agent's
-questions as choices, opens each pull request on a review brief, pauses, resumes, reruns and drops jobs,
+questions as choices, draws the planned design and the built one with where they part,
+opens each pull request on a review brief, pauses, resumes, reruns and drops jobs,
 and charts the time and tokens of the line week by week. `FACTORY_DEMO=1 node scripts/factory/dashboard.mjs`
 shows them with made-up jobs.
 

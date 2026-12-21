@@ -21,7 +21,16 @@ import { folded, rows } from "./dashboard/diff.js";
 import { inline, parse } from "./dashboard/markdown.js";
 import { checksFor, protectedPaths, report } from "./gate.mjs";
 import { numbers } from "./numbers.mjs";
-import { action, afterFeedback, decide, Refused, reviewersFor, section } from "./pipeline.mjs";
+import {
+  action,
+  afterApproval,
+  afterFeedback,
+  controlsFor,
+  decide,
+  Refused,
+  reviewersFor,
+  section,
+} from "./pipeline.mjs";
 import { usageIn } from "./tokens.mjs";
 
 // The project these tests stand in: an API in api/, a web app in web/.
@@ -55,6 +64,9 @@ const job = (fields) => ({
   ...fields,
 });
 const files = (contents) => (name) => contents[name] ?? null;
+// A plan as the planner writes it: its tasks, and its design.
+const PLAN_READY =
+  "PLAN: READY\n\n## Design\n\n```mermaid\nflowchart LR\n  letter[README.md]:::changed\n```\n\n## Tasks\n\n1. Write it.\n";
 const checks = (verdict, commit = HEAD) => `GATE: ${verdict}\nCOMMIT: ${commit}\n`;
 
 test("intake's answer sets the branch and the reviewers", () => {
@@ -64,6 +76,7 @@ test("intake's answer sets the branch and the reviewers", () => {
     "RISK: high",
     "SURFACES: security",
     "BRANCH: fix/7-scope",
+    "DESIGN: none",
     "TEXT: current",
   ];
   const before = job({ stage: "intake", round: 0 });
@@ -101,7 +114,7 @@ test("a corrected issue replaces the old text only once a person was asked", () 
     decide(
       job({ stage: "intake", round: 0, history }),
       files({
-        "intake.md": `INTAKE: ${verdict}\nTEXT: ${text}\nRISK: low\nSURFACES: none\nBRANCH: fix/7-scope\n\n## Questions\n\n1. Replace it?\n`,
+        "intake.md": `INTAKE: ${verdict}\nTEXT: ${text}\nRISK: low\nSURFACES: none\nDESIGN: none\nBRANCH: fix/7-scope\n\n## Questions\n\n1. Replace it?\n`,
         "issue-new.md": issue,
       }),
       TREE,
@@ -121,9 +134,57 @@ test("a plan gives the builder its tasks", () => {
   assert.equal(decide(planning, blocked, TREE).stage, "needs-human");
 });
 
+test("a plan draws its design, and one that intake, a label or the project asks for waits for the developer", () => {
+  const planning = job({ stage: "plan", round: 0 });
+  const plan = (design) => files({ "plan.md": `PLAN: READY\n\n${design}## Tasks\n\n1. Do it.\n` });
+  assert.throws(() => decide(planning, plan(""), TREE), /no ## Design/);
+  assert.throws(() => decide(planning, plan("## Design\n\nA box.\n\n"), TREE), /Mermaid/);
+  const unmarked = "## Design\n\n```mermaid\nflowchart LR\n  a[src/a.ts] --> b[src/b.ts]:::new\n```\n\n";
+  assert.throws(() => decide(planning, plan(unmarked), TREE), /unmarked: a$/);
+  const drawn = files({ "plan.md": PLAN_READY });
+  assert.equal(decide(planning, drawn, TREE).stage, "build");
+
+  const reviewed = { ...planning, design: "review" };
+  assert.deepEqual(decide(reviewed, drawn, TREE), {
+    stage: "needs-design",
+    why: "the planned design waits for you: plan.md",
+  });
+  assert.equal(decide({ ...reviewed, designApproved: true }, drawn, TREE).stage, "build");
+  const waiting = { ...reviewed, stage: "needs-design" };
+  assert.deepEqual(controlsFor(waiting), ["approve", "drop"]);
+  assert.deepEqual(afterApproval(waiting), {
+    stage: "build",
+    round: 1,
+    designApproved: true,
+    why: "the developer approved the design",
+  });
+  assert.throws(() => afterApproval(planning), /no design waiting/);
+  assert.deepEqual(afterFeedback(waiting), { stage: "plan" });
+
+  const intake = (said, fields = {}) =>
+    decide(
+      job({ stage: "intake", round: 0, ...fields }),
+      files({ "intake.md": `INTAKE: READY\nTEXT: current\nRISK: high\nSURFACES: none\nDESIGN: ${said}\nBRANCH: fix/7-scope\n` }),
+      TREE,
+    );
+  assert.deepEqual(
+    [intake("none"), intake("review"), intake("none", { designAsked: true }), intake("none", { designRisks: ["high"] })].map(
+      ({ design, designWhy }) => [design, designWhy],
+    ),
+    [
+      ["none", null],
+      ["review", "intake found the change structural"],
+      ["review", "the issue asks for it"],
+      ["review", "the project reviews the design of every high risk change"],
+    ],
+  );
+  assert.equal(intake("none", { designRisks: ["medium"] }).design, "none");
+  assert.throws(() => intake("maybe"), /DESIGN must be one of review, none/);
+});
+
 test("a bug is built only from its reproduction, unless the developer says otherwise", () => {
   const bug = job({ stage: "intake", round: 0, bug: true });
-  const ready = "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nBRANCH: fix/7-scope\n";
+  const ready = "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nDESIGN: none\nBRANCH: fix/7-scope\n";
   const answer = (reproduced, patch) =>
     files({ "intake.md": `${ready}${reproduced}`, "reproduction.patch": patch });
 
@@ -626,11 +687,11 @@ test("a job runs from the queue to a pull request, and a merge of documents alon
 
   f.write(
     "intake.md",
-    "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nBRANCH: docs/7-letter\n",
+    "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nDESIGN: none\nBRANCH: docs/7-letter\n",
   );
   assert.equal(stage(f.run("job", ["next", "7"])), "plan");
   assert.equal(f.git(f.worktree, "branch", "--show-current"), "docs/7-letter");
-  f.write("plan.md", "PLAN: READY\n\n## Tasks\n\n1. Write it.\n");
+  f.write("plan.md", PLAN_READY);
   assert.equal(f.get('respond("/api/jobs/7/brief")').status, 404, "nothing built, no brief");
   assert.equal(stage(f.run("job", ["next", "7"])), "build");
   const brief = f.get('respond("/api/jobs/7/brief")').body;
@@ -1009,7 +1070,7 @@ test("an outdated issue is corrected on GitHub once the developer approves", (t)
   assert.equal(stage(f.run("job", ["feedback", "7"], "Yes, replace it.")), "intake");
   f.write(
     "intake.md",
-    "INTAKE: READY\nTEXT: approved\nRISK: low\nSURFACES: none\nBRANCH: docs/7-letter\n",
+    "INTAKE: READY\nTEXT: approved\nRISK: low\nSURFACES: none\nDESIGN: none\nBRANCH: docs/7-letter\n",
   );
   assert.equal(stage(f.run("job", ["next", "7"])), "plan");
   assert.equal(readFileSync(log, "utf8"), `7 ${join(f.folder, "issue-new.md")}`);
@@ -1074,10 +1135,10 @@ test("a branch that conflicts with main goes back to the builder", (t) => {
   f.run("job", ["create", "7"]);
   f.write(
     "intake.md",
-    "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nBRANCH: docs/7-letter\n",
+    "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nDESIGN: none\nBRANCH: docs/7-letter\n",
   );
   f.run("job", ["next", "7"]);
-  f.write("plan.md", "PLAN: READY\n\n## Tasks\n\n1. Write it.\n");
+  f.write("plan.md", PLAN_READY);
   f.run("job", ["next", "7"]);
   for (const [cwd, text] of [
     [f.worktree, "Ours\n"],
@@ -1139,7 +1200,7 @@ test("a pause asked on the dashboard holds a job before its next step, until it 
   assert.equal(f.writes().length, 0, "the page itself writes nothing to GitHub");
 
   // The agent at work finishes; the move it earned is kept, and the job stops before the plan.
-  f.write("intake.md", "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nBRANCH: docs/7-letter\n");
+  f.write("intake.md", "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nDESIGN: none\nBRANCH: docs/7-letter\n");
   const paused = JSON.parse(f.run("job", ["next", "7"]).stdout);
   assert.equal(paused.stage, "paused");
   assert.equal(paused.wait, "paused on the dashboard");
@@ -1156,11 +1217,51 @@ test("a pause asked on the dashboard holds a job before its next step, until it 
   assert.equal(shown().request, null);
 });
 
+test("a design the developer reviews waits after the plan, until they approve it or ask for changes", (t) => {
+  const f = setUp();
+  t.after(f.clean);
+  f.run("job", ["create", "7"]);
+  f.write("intake.md", "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nDESIGN: review\nBRANCH: docs/7-letter\n");
+  f.run("job", ["next", "7"]);
+  f.write("plan.md", PLAN_READY);
+  const waits = JSON.parse(f.run("job", ["next", "7"]).stdout);
+  assert.deepEqual([waits.stage, waits.wait], ["needs-design", "the planned design waits for you: plan.md"]);
+  const shown = () => JSON.parse(f.get('respond("/api/jobs")').body)[0];
+  assert.deepEqual(shown().controls, ["approve", "drop"]);
+  const design = JSON.parse(f.get('respond("/api/jobs/7/design")').body);
+  assert.deepEqual(
+    [design.planned.nodes[0].label, design.built, design.review, design.why],
+    ["README.md", null, true, "intake found the change structural"],
+  );
+  assert.match(
+    f.run("job", ["design", "7"]).stdout,
+    /^### As planned\n\n```mermaid\nflowchart LR\n {2}letter\["README.md"\]:::changed\n/,
+  );
+
+  // Words send the plan back to the planner, and the new plan waits again.
+  assert.equal(f.get('answer(7, "Put the letter in a module of its own.")').status, 200);
+  assert.equal(f.run("job", ["wait"]).stdout, "next\t7\tneeds-design\n");
+  const again = JSON.parse(f.run("job", ["next", "7"]).stdout);
+  assert.equal(again.stage, "plan");
+  assert.match(again.spawn[0].prompt, /Read feedback-1\.md/);
+  assert.equal(existsSync(join(f.folder, "plan.md")), false);
+  f.write("plan.md", PLAN_READY);
+  assert.equal(stage(f.run("job", ["next", "7"])), "needs-design");
+
+  // Approved on the dashboard, the build starts from it.
+  assert.equal(f.get('control(7, "approve")').status, 200);
+  assert.match(f.run("job", ["queue"]).stdout, /^next\t7\tneeds-design\tapprove asked on the dashboard/m);
+  const built = JSON.parse(f.run("job", ["next", "7"]).stdout);
+  assert.deepEqual([built.stage, built.round, built.why], ["build", 1, "the developer approved the design"]);
+  assert.equal(built.spawn[0].agent, "factory-builder");
+  assert.equal(shown().request, null);
+});
+
 test("a stage that stopped runs again when asked, from what it read, without the developer's words", (t) => {
   const f = setUp();
   t.after(f.clean);
   f.run("job", ["create", "7"]);
-  f.write("intake.md", "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nBRANCH: docs/7-letter\n");
+  f.write("intake.md", "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nDESIGN: none\nBRANCH: docs/7-letter\n");
   f.run("job", ["next", "7"]);
   f.write("plan.md", "PLAN: BLOCKED\n\n## Blocked\n\nThe test server was down.\n");
   assert.equal(stage(f.run("job", ["next", "7"])), "needs-human");

@@ -172,6 +172,7 @@ const SAYS = {
   "handed-over": (n) => `#${n} awaits the court's pleasure.`,
   "needs-info": (n) => `Hear ye: #${n} seeks thy counsel.`,
   "needs-human": (n) => `Hear ye: #${n} awaits thy word.`,
+  "needs-design": (n) => `Hear ye: #${n}'s plans await thy seal.`,
   merged: (n) => `By royal decree, #${n} is law.`,
   test: (n) => `#${n} is tried at the market.`,
   analysis: (n) => `The scribe writes #${n} into the chronicle.`,

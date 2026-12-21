@@ -154,6 +154,7 @@ const SAYS = {
   "handed-over": (n) => `#${n} holds on the pad for a human go.`,
   "needs-info": (n) => `Houston, #${n} has a question.`,
   "needs-human": (n) => `Houston, we have a problem: #${n}.`,
+  "needs-design": (n) => `Houston, #${n}'s flight plan needs your go.`,
   merged: (n) => `Liftoff! #${n} clears the tower for main.`,
   test: (n) => `#${n} in orbit. Checkout under way.`,
   analysis: (n) => `Post-flight review of #${n}.`,

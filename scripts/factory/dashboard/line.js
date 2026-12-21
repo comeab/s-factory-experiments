@@ -8,7 +8,7 @@ export const STATIONS = [
 ];
 /** The station a job waits to enter, when that is not for the factory to do. */
 export const NEXT = { "handed-over": "merged", merged: "test" };
-export const ASKING = ["needs-info", "needs-human"];
+export const ASKING = ["needs-info", "needs-design", "needs-human"];
 export const FINISHED = ["delivered", "dropped"];
 
 /** The station a job stands at: where it works, or the last one it reached. */

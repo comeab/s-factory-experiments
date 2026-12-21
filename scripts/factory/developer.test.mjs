@@ -1,5 +1,5 @@
 // What the dashboard does for the developer beyond the board: questions as choices, notifications,
-// the review brief, and the numbers of the line.
+// the review brief, the numbers of the line, and the design drawn and compared with the branch.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,6 +7,18 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { activityOf, QUIET_MS, signalOf, stepsIn } from "./activity.mjs";
 import { brief } from "./brief.mjs";
+import {
+  asPlanned,
+  builtDesign,
+  designProblem,
+  designReport,
+  driftOf,
+  importsIn,
+  parseFlowchart,
+  plannedDesign,
+  resolveImport,
+  toMermaid,
+} from "./design.mjs";
 import { iconFor, needsYou, newsBetween } from "./dashboard/notify.js";
 import { choose, chooseRecommended, chosen, offersChoices, questionsIn } from "./dashboard/questions.js";
 import { byStage, trends, weekOf } from "./numbers.mjs";
@@ -321,4 +333,112 @@ test("a running job's activity is its agents of the stage it is in, from their t
     else process.env.CLAUDE_CONFIG_DIR = before;
     rmSync(home, { recursive: true });
   }
+});
+
+// ---- The design, planned and built -------------------------------------------------------------
+
+const PLAN = `# Plan
+
+## Design
+
+How the pieces fit.
+
+\`\`\`mermaid
+flowchart LR
+  page[src/web/Pay.tsx]:::new -->|POST /pay| route[src/routes/pay.ts]:::changed
+  route --> card["src/pay/card.ts"]:::new
+  card -.-> log[(src/audit/log.ts)]:::reused
+  old[src/pay/legacy.ts]:::removed
+  classDef new fill:#e6f4ea
+\`\`\`
+
+## Tasks
+
+1. The page.
+`;
+
+test("the planner's design reads from plan.md: boxes by kind, arrows with their words", () => {
+  const design = plannedDesign(PLAN);
+  assert.equal(design.direction, "LR");
+  assert.deepEqual(
+    design.nodes.map(({ id, label, kind }) => [id, label, kind]),
+    [
+      ["page", "src/web/Pay.tsx", "new"],
+      ["route", "src/routes/pay.ts", "changed"],
+      ["card", "src/pay/card.ts", "new"],
+      ["log", "src/audit/log.ts", "reused"],
+      ["old", "src/pay/legacy.ts", "removed"],
+    ],
+  );
+  assert.equal(design.nodes.find((node) => node.id === "log").shape, "store");
+  assert.deepEqual(
+    design.edges.map(({ from, to, label, dashed }) => [from, to, label ?? null, Boolean(dashed)]),
+    [
+      ["page", "route", "POST /pay", false],
+      ["route", "card", null, false],
+      ["card", "log", null, true],
+    ],
+  );
+  // Drawn again as Mermaid, it reads back the same.
+  assert.deepEqual(parseFlowchart(toMermaid(design)), design);
+  assert.equal(designProblem(PLAN), null);
+  assert.match(designProblem("# Plan\n\n## Tasks\n"), /no ## Design/);
+  assert.match(designProblem("## Design\n\nIn words only.\n"), /no Mermaid flowchart/);
+  assert.match(designProblem("## Design\n\n```mermaid\nflowchart TD\n  a[x.ts] --> b[y.ts]:::new\n```\n"), /unmarked: a/);
+});
+
+test("the branch's design comes from its diff and its imports, and the drift from the plan", () => {
+  const sources = {
+    "src/web/Pay.tsx": 'import { pay } from "../routes/pay.js";\nimport React from "react";\nimport { brand } from "../pay/card";',
+    "src/routes/pay.ts": 'import { charge } from "../pay/card";\nimport { retry } from "../pay/retry";',
+    "src/pay/card.ts": 'export * from "../audit/log";',
+    "src/pay/retry.ts": "",
+    "src/audit/log.ts": "",
+  };
+  assert.deepEqual(importsIn(sources["src/web/Pay.tsx"]), ["../routes/pay.js", "react", "../pay/card"]);
+  const files = new Set([...Object.keys(sources), "src/pay/legacy.ts", "src/pay/card.test.ts"]);
+  assert.equal(resolveImport("src/web/Pay.tsx", "../routes/pay.js", files), "src/routes/pay.ts");
+  assert.equal(resolveImport("src/web/Pay.tsx", "react", files), null);
+  const built = builtDesign(
+    [
+      { status: "A", path: "src/web/Pay.tsx" },
+      { status: "M", path: "src/routes/pay.ts" },
+      { status: "M", path: "src/pay/card.ts" },
+      { status: "A", path: "src/pay/retry.ts" },
+      { status: "A", path: "src/pay/card.test.ts" },
+    ],
+    { files, read: (path) => sources[path] ?? null, ignore: (path) => path.includes(".test.") },
+  );
+  assert.deepEqual(
+    built.nodes.map(({ label, kind }) => [label, kind]),
+    [
+      ["src/web/Pay.tsx", "new"],
+      ["src/routes/pay.ts", "changed"],
+      ["src/pay/card.ts", "changed"],
+      ["src/pay/retry.ts", "new"],
+      ["src/audit/log.ts", "reused"],
+    ],
+  );
+  const drift = driftOf(plannedDesign(PLAN), built);
+  assert.deepEqual(drift.unplanned, [{ path: "src/pay/retry.ts", kind: "new" }]);
+  assert.deepEqual(drift.untouched, [{ path: "src/pay/legacy.ts", kind: "removed" }]);
+  assert.deepEqual(drift.otherwise, [{ path: "src/pay/card.ts", planned: "new", built: "changed" }]);
+  // An import between two files the plan drew, with no arrow between them there.
+  assert.deepEqual(drift.links, [{ from: "src/web/Pay.tsx", to: "src/pay/card.ts" }]);
+  assert.equal(asPlanned(drift), false);
+  assert.equal(asPlanned(driftOf(built, built)), true);
+  const report = designReport(plannedDesign(PLAN), built);
+  for (const part of ["### As planned", "```mermaid\nflowchart LR", "### As built", "### Where the branch left the plan"]) {
+    assert.ok(report.includes(part), part);
+  }
+  assert.match(report, /`src\/pay\/legacy\.ts` was planned as removed, and the branch did not touch it\./);
+
+  // The brief says whether the design was approved, and where the branch left it.
+  const job = { issue: 7, title: "Pay by card", branch: "feat/7-card", risk: "high", round: 1, roundLimit: 3 };
+  const text = brief({ ...job, design: "review", designApproved: true, designWhy: "the issue asks for it" }, () => null, {
+    designs: { planned: plannedDesign(PLAN), built },
+  });
+  assert.match(text, /## The design\n\nThe developer approved the planned design before the build \(the issue asks for it\)\./);
+  assert.match(text, /`src\/pay\/retry\.ts` is new, and the plan did not draw it\./);
+  assert.doesNotMatch(brief(job, () => null), /## The design/);
 });

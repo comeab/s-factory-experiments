@@ -16,12 +16,23 @@ something to hold the change to. The issue stays the specification: the plan add
 
 Write `plan.md`:
 
-```markdown
+````markdown
 PLAN: READY | BLOCKED
 
 ## Approach
 
 The change in a few sentences, the pattern it follows, and the files it adds or touches.
+
+## Design
+
+What the change adds, changes, reuses and removes, and how the pieces use each other:
+
+```mermaid
+flowchart LR
+  page[src/web/cart/Cart.tsx]:::changed -->|GET and PUT /cart| route[src/routes/cart.ts]:::new
+  route --> store[(src/cart/savedCarts.ts)]:::new
+  route --> session[src/auth/session.ts]:::reused
+```
 
 ## Criteria
 
@@ -42,7 +53,7 @@ What the builder may be tempted to do and must leave, and the gaps the pull requ
 ## Assumptions
 
 Every choice the issue leaves open that is technical, with its reason.
-```
+````
 
 A criterion that holds only because of what the server does names the server test that shows it, also
 when the change is in a client alone: its own tests stand in for the server.
@@ -51,6 +62,24 @@ when the change is in a client alone: its own tests stand in for the server.
 its ID prefix short and of this work. A change that fits one commit has one task. What each one needs to
 know is in `## Approach`. When the issue changes behaviour, the task that changes it also changes the item's
 file in `docs/specs/`, by its README.
+
+`## Design` is one Mermaid flowchart, drawn so that the developer can judge the structure at a glance
+and the factory can hold the branch to it:
+
+- A box per file, labelled by its path from the repository's root, marked `:::new`, `:::changed`,
+  `:::reused` or `:::removed`. Every box is marked. Draw the files the change adds, changes or
+  removes, and the ones it relies on that a reviewer would need to see; leave out tests, documents
+  and the rest of the code.
+- An arrow from the file that imports, calls or writes to the one it uses, with a few words on what
+  passes when it says something the boxes do not: `-->|POST /cart|`. A dashed arrow, `-.->`, for a
+  link that is not an import, such as an event, a queue or a file one writes and another reads.
+- `[(…)]` for a box that stores data, such as a table or a migration.
+- `flowchart LR` reads best; `TD` for a long chain. Keep it under about a dozen boxes: draw the
+  structure, not every file.
+
+After the build, the factory draws the branch's design from its diff and its imports and compares the
+two, so draw what you mean the builder to make. When the job comes back with the developer's feedback
+on the design, change the design and the plan to match, and say under `## Approach` what changed.
 
 The plan is done when every criterion of the issue has a row, or every "Done when" item of a
 technical one, and every criterion is proved by a task.

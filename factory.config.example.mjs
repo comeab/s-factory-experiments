@@ -21,7 +21,11 @@ export default {
     needsRefresh: "needs-refresh", // the issue may no longer say what is to be built
     bug: "bug", // a bug the test after a merge found, filed for the factory
     decision: "decision", // an issue that asks a person to decide, and records the answer
+    design: "design-review", // the developer sees and approves the planned design before the build
   },
+  // The risks at which the developer always approves the planned design before the build. Intake asks
+  // for it besides, for a change it finds structural (a new module, a data model, a public API).
+  design: { review: ["high"] },
   // Whether an issue needs labels.ready as well as labels.factory. Bugs the factory filed never do.
   requireReady: true,
 

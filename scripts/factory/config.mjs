@@ -23,7 +23,12 @@ export const DEFAULTS = {
     needsRefresh: "needs-refresh",
     bug: "bug",
     decision: "decision",
+    // An issue whose planned design the developer sees, and approves, before it is built.
+    design: "design-review",
   },
+  // The risks at which the developer always sees the planned design before the build, such as
+  // ["high"]. Intake asks for it besides, for a change it finds structural, and so does labels.design.
+  design: { review: [] },
   // A job runs only when the issue has labels.ready too; null lets labels.factory alone start it.
   requireReady: true,
   // The files the agents hold every change to, besides the nearest AGENTS.md.
@@ -87,6 +92,7 @@ export function configure(own = {}) {
     tests: { ...DEFAULTS.tests, ...own.tests },
     proof: { ...DEFAULTS.proof, ...own.proof },
     surfaces: { ...DEFAULTS.surfaces, ...own.surfaces },
+    design: { ...DEFAULTS.design, ...own.design },
     registry: { ...DEFAULTS.registry, ...own.registry },
     issueFields: { ...DEFAULTS.issueFields, ...own.issueFields },
   };

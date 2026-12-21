@@ -94,6 +94,7 @@ function said(job, stop, copy) {
   const whose = {
     "needs-info": "waiting on your answer",
     "needs-human": "stopped, needs you",
+    "needs-design": "its design waits for your approval",
     paused: "paused by you",
     "handed-over": "pull request ready for review",
     merged: job.served ? "deployed, ready to test" : "merged, waits for the deployment",
@@ -125,7 +126,7 @@ function crate(place, copy) {
         ? html`<span class="stamp" aria-hidden="true">${copy.round(job.round, job.roundLimit)}</span>`
         : nothing}
       ${ASKING.includes(job.stage)
-        ? html`<span class="bubble" aria-hidden="true">${job.stage === "needs-info" ? "?" : "!"}</span>`
+        ? html`<span class="bubble" aria-hidden="true">${job.stage === "needs-human" ? "!" : "?"}</span>`
         : nothing}
       <span class="tip" aria-hidden="true">#${job.issue} ${job.title}</span>
     </a>
@@ -168,7 +169,7 @@ function stopsNow(jobs, placed) {
         {
           working: here.some((place) => place.working),
           caught: here.some(({ job }) => job.stage === "needs-human"),
-          asking: here.some(({ job }) => job.stage === "needs-info"),
+          asking: here.some(({ job }) => ["needs-info", "needs-design"].includes(job.stage)),
           aside: here.some((place) => place.lane === "aside"),
           count: here.length,
         },

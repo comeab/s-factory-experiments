@@ -2,9 +2,13 @@
 // request ready, a test that filed bugs. The tab's title and icon count what waits for them; the
 // browser's notifications say what changed. The page asks the browser once, from a button.
 
-/** Whether a job waits on the developer now: a question, a stop, a conflict or comments to send on. */
+/**
+ * Whether a job waits on the developer now: a question, a design to approve, a stop, a conflict or
+ * comments to send on.
+ */
 export const needsYou = (job) =>
   job.stage === "needs-info" ||
+  job.stage === "needs-design" ||
   job.stage === "needs-human" ||
   (job.stage === "handed-over" && (job.conflicts || job.comments?.length > 0));
 
@@ -23,6 +27,7 @@ export function newsBetween(before, after) {
     const was = known.get(job.issue);
     const entered = (stage) => job.stage === stage && was?.stage !== stage;
     if (entered("needs-info")) tell(job, "asks", `#${job.issue} has a question for you`);
+    if (entered("needs-design")) tell(job, "design", `#${job.issue}: its design waits for your approval`);
     if (entered("needs-human")) tell(job, "stopped", `#${job.issue} is stopped and needs you`, job.why ?? job.title);
     if (!was) continue;
     if (entered("handed-over")) tell(job, "ready", `#${job.issue}: its pull request is ready`);

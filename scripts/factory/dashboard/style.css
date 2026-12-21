@@ -1332,3 +1332,158 @@ button.notify:disabled {
     grid-column: 1 / -1;
   }
 }
+
+/* A job's design: boxes and arrows, the kind of each box written in it and shown by its border. */
+.designs > h2 {
+  margin-top: 0;
+}
+.design {
+  margin: var(--space-2) 0;
+}
+.design figcaption {
+  margin-bottom: var(--space-1);
+  font: var(--text-label);
+}
+.diagram {
+  overflow: auto;
+  padding: var(--space-1);
+  border: var(--border-width-hairline) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+.diagram svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.design .box {
+  outline: none;
+}
+.design .box rect {
+  fill: var(--surface-page);
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+}
+.design .kind-new rect {
+  fill: var(--status-success-bg);
+  stroke: var(--status-success-fg);
+  stroke-width: 2;
+}
+.design .kind-changed rect {
+  fill: var(--status-warning-bg);
+  stroke: var(--status-warning-border);
+  stroke-width: 2;
+}
+.design .kind-reused rect {
+  stroke: var(--text-muted, var(--text-secondary));
+  stroke-dasharray: 5 4;
+}
+.design .kind-removed rect {
+  fill: var(--status-danger-bg);
+  stroke: var(--status-danger-fg);
+  stroke-dasharray: 5 4;
+}
+.design .kind-removed .label {
+  text-decoration: line-through;
+}
+.design .box.flagged rect {
+  stroke-width: 3;
+}
+.design .box:focus-visible rect,
+.design .box:hover rect {
+  stroke: var(--brand-500);
+  stroke-width: 3;
+}
+.design .tag {
+  fill: var(--text-secondary);
+  font: 600 10px var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.design .flag {
+  fill: var(--status-danger-fg);
+  font: 600 10px var(--font-sans);
+}
+.design .label {
+  fill: var(--text-primary);
+  font: 12px var(--font-mono);
+}
+.design .label .first {
+  fill: var(--text-secondary);
+}
+.design .label .last {
+  font-weight: 600;
+}
+.design .edge path {
+  fill: none;
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+}
+.design .edge.dashed path {
+  stroke-dasharray: 5 4;
+}
+.design .edge.odd path {
+  stroke: var(--status-danger-fg);
+  stroke-dasharray: 6 4;
+  stroke-width: 2;
+}
+.design .arrowhead {
+  fill: var(--text-secondary);
+}
+.design .arrowhead.odd {
+  fill: var(--status-danger-fg);
+}
+.design .edge-label rect {
+  fill: var(--surface-sunken);
+}
+.design .edge-label text {
+  fill: var(--text-secondary);
+  font: 11px var(--font-sans);
+}
+.design .edge.odd .edge-label text {
+  fill: var(--status-danger-fg);
+  font-weight: 600;
+}
+.design-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  font: var(--text-caption);
+}
+.design-legend .swatch {
+  display: inline-block;
+  width: 1.4em;
+  height: 0.9em;
+  margin-right: var(--space-05);
+  border: 2px solid var(--text-secondary);
+  border-radius: 3px;
+  vertical-align: middle;
+}
+.design-legend .kind-new {
+  border-color: var(--status-success-fg);
+  background: var(--status-success-bg);
+}
+.design-legend .kind-changed {
+  border-color: var(--status-warning-border);
+  background: var(--status-warning-bg);
+}
+.design-legend .kind-reused {
+  border-style: dashed;
+}
+.design-legend .kind-removed {
+  border-style: dashed;
+  border-color: var(--status-danger-fg);
+  background: var(--status-danger-bg);
+}
+.drift {
+  padding-left: var(--space-25);
+}
+.drift li {
+  margin: var(--space-05) 0;
+}
+.as-planned {
+  color: var(--status-success-fg);
+}

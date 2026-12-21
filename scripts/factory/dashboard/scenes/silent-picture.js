@@ -171,6 +171,7 @@ const SAYS = {
   "handed-over": (n) => `#${n} awaits the gentlemen of the press.`,
   "needs-info": (n) => `A question, if you please! #${n} awaits your word.`,
   "needs-human": (n) => `Caught in the works! #${n} needs rescuing.`,
+  "needs-design": (n) => `The blueprints, if you please! #${n} awaits your approval.`,
   merged: (n) => `#${n} premieres on main!`,
   test: (n) => `#${n} takes the stage before an audience.`,
   analysis: (n) => `In the back office, the reckoning of #${n}.`,

@@ -147,6 +147,7 @@ const SAYS = {
   "handed-over": (n) => `#${n} waits on the grid for the stewards.`,
   "needs-info": (n) => `Yellow flag: #${n} has a question for you.`,
   "needs-human": (n) => `Red flag: #${n} is stopped and needs you.`,
+  "needs-design": (n) => `Yellow flag: #${n}'s car setup needs your sign-off.`,
   merged: (n) => `Lights out for #${n}: merged to main.`,
   test: (n) => `#${n} races on the test circuit.`,
   analysis: (n) => `Debrief of #${n}'s race.`,

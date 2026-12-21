@@ -98,6 +98,12 @@ as what it hides. A **seam** is where one module meets another. Look for:
 - a special case or a flag added in the middle of a flow about something else;
 - a test that has to reach past the interface.
 
+Start from the design: `node scripts/factory/job.mjs design <issue>` prints the one the plan drew,
+the one the branch has, read from its diff and its imports, and where the branch left the plan. A
+file the plan did not draw, an import it has no arrow for, or a file done otherwise than planned is
+where to look first: it is either a better design, which the plan should have drawn, or a seam the
+builder crossed. Say which in a note; it is a finding only when it meets the rules below.
+
 Report at most three, the strongest first. Each names the files, what is hard today, the change in
 plain words, the test that holds the behaviour still, and what the next change there will not have to
 know. To count as a finding it must:

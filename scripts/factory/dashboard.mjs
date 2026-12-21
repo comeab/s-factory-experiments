@@ -9,7 +9,7 @@
 //   FACTORY_DEMO=1 node scripts/factory/dashboard.mjs   made-up jobs, to see the themes
 //
 // It answers this machine only, as a job's folder quotes the issue and the code.
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, relative, sep } from "node:path";
@@ -18,7 +18,8 @@ import { activityOf } from "./activity.mjs";
 import { brief, hasBrief } from "./brief.mjs";
 import { config } from "./config.mjs";
 import { hasEnvironment } from "./deployed.mjs";
-import { demoFolder, demoHistory, demoJobs } from "./demo.mjs";
+import { demoDesign, demoFolder, demoHistory, demoJobs } from "./demo.mjs";
+import { driftOf } from "./design.mjs";
 import { byStage, total, trends } from "./numbers.mjs";
 import { ASKING, controlsFor, header, Refused, section, stoppedIn } from "./pipeline.mjs";
 import { pullIn, question as pullQuestion, unsent } from "./pull.mjs";
@@ -26,6 +27,8 @@ import { requirementsMap } from "./requirements.mjs";
 import {
   ANSWER,
   allJobs,
+  branchOf,
+  designsOf,
   loadJob,
   main,
   REPO,
@@ -230,16 +233,11 @@ export function filesOf(job) {
 
 /** The files a job's branch changes, as [{ path, added, removed }], or null when Git cannot say. */
 function changedFiles(job) {
-  const here = !job.merge && existsSync(job.worktree);
-  if (!job.merge && !here) return null;
+  const branch = branchOf(job);
+  if (!branch) return null;
   try {
-    const range = job.merge ? [`${job.merge}^`, job.merge] : ["origin/main...HEAD"];
-    const text = execFileSync("git", ["diff", "--numstat", "--no-renames", ...range], {
-      cwd: here ? job.worktree : REPO,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-    return text
+    return branch
+      .ask("diff", "--numstat", "--no-renames", ...branch.range)
       .trim()
       .split("\n")
       .filter(Boolean)
@@ -268,7 +266,23 @@ export function briefOf(job) {
   const files = changedFiles(job);
   const tokens = job.tokens?.length > 0 ? total(job.tokens) : null;
   const here = !job.merge && existsSync(job.worktree);
-  return brief(job, readerOf(job), { files, checks: checksOf(files), here, tokens });
+  return brief(job, readerOf(job), { files, checks: checksOf(files), here, tokens, designs: designsOf(job) });
+}
+
+/**
+ * A job's designs for the page: the planned one and, once something is built, the branch's, with the
+ * drift between them; whether the developer reviews the design, why, and whether they approved it.
+ */
+export function designOf(job) {
+  const { planned, built } = designsOf(job);
+  return {
+    planned,
+    built,
+    drift: planned && built ? driftOf(planned, built) : null,
+    review: job.design === "review",
+    why: job.designWhy ?? null,
+    approved: Boolean(job.designApproved),
+  };
 }
 
 /** A demo job's brief, from the files the demo makes up for it. */
@@ -284,6 +298,7 @@ function demoBrief(issue) {
     checks: checksOf(folder.files),
     here: true,
     tokens: job.tokens,
+    designs: demoDesign(Number(issue)),
   });
 }
 
@@ -342,6 +357,11 @@ export function respond(path) {
       const text = demoBrief(asked[1]);
       return text ? { status: 200, type: "text/plain", body: text } : missing;
     }
+    const drawn = /^\/api\/jobs\/(\d+)\/design$/.exec(path);
+    if (drawn) {
+      const design = demoDesign(Number(drawn[1]));
+      return design ? json(design) : missing;
+    }
     if (/^\/api\/jobs\/\d+\/files$/.test(path)) return json([{ path: "demo.md", verdict: null }]);
     if (/^\/api\/jobs\/\d+\/files\/demo\.md$/.test(path)) {
       return { status: 200, type: "text/plain", body: DEMO_FILE };
@@ -353,6 +373,16 @@ export function respond(path) {
   if (path === "/api/numbers") {
     const jobs = allJobs().map((job) => ({ ...job, rounds: summary(job).rounds }));
     return json({ demo: false, ...trends(jobs) });
+  }
+
+  const drawn = /^\/api\/jobs\/(\d+)\/design$/.exec(path);
+  if (drawn) {
+    try {
+      return json(designOf(loadJob(drawn[1])));
+    } catch (error) {
+      if (error instanceof Refused) return missing;
+      throw error;
+    }
   }
 
   const wanted = /^\/api\/jobs\/(\d+)\/brief$/.exec(path);

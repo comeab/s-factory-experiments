@@ -179,6 +179,7 @@ const SAYS = {
   "handed-over": (n) => `#${n} awaits a signature at dispatch.`,
   "needs-info": (n) => `#${n} held: the address needs you.`,
   "needs-human": (n) => `#${n} held at the counter for you.`,
+  "needs-design": (n) => `#${n} held: its route plan needs your stamp.`,
   merged: (n) => `#${n} loaded on the van.`,
   test: (n) => `#${n} at the doorstep.`,
   analysis: (n) => `Proof of delivery for #${n}.`,

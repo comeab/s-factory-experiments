@@ -171,6 +171,7 @@ const SAYS = {
   "handed-over": (n) => `#${n} waits at the dock for a human inspector.`,
   "needs-info": (n) => `Andon! #${n} has a question for you.`,
   "needs-human": (n) => `Andon! #${n} is stopped and needs you.`,
+  "needs-design": (n) => `Andon! #${n}'s drawings wait for your sign-off.`,
   merged: (n) => `#${n} loaded on the truck to main.`,
   test: (n) => `#${n} out on the test track.`,
   analysis: (n) => `The office looks back at #${n}.`,

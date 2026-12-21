@@ -72,6 +72,7 @@ export function moodOf(job, id, now = Date.now()) {
   }
   if (job.stage === "needs-human") return "stuck";
   if (job.stage === "needs-info") return "puzzled";
+  if (job.stage === "needs-design") return "waiting";
   if (WAITS_AT[job.stage]) return "waiting";
   return lastRound ? "stressed" : "working";
 }

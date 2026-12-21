@@ -15,7 +15,10 @@ issue: assigned to you, labelled labels.factory (and labels.ready when requireRe
                questions → one comment on the issue, and the job waits for the answer
                a bug → a test that fails because of it, or it is not ready
   plan ─────── each acceptance criterion → where it goes and the test that proves it;
-               the tasks, in order, that the builder commits one by one
+               the tasks, in order, that the builder commits one by one;
+               the design, as a diagram of the files and how they use each other
+  design ───── a structural change, or one the issue or the project asks for →
+               the developer approves the planned design, or sends it back to the planner
   build ◀────────────┐  commits on <type>/<issue>-<slug>, in a worktree of its own
   gate (script) ─────┤  the checks that config.checks(paths) gives for the changed paths
   review ────────────┘  code; architecture; security or interface when intake expects the change to
@@ -52,6 +55,27 @@ reviewers or the verifier that sent it back.
 A sentence of `pr.md` that is not so never waits for a person. A reviewer or the verifier that finds
 nothing else answers `TEXT`, with the corrections, and the builder fixes the text, even after the third
 round, as no code changes. Only a text still untrue after that goes to the developer.
+
+## The design
+
+The planner draws the change in `plan.md` under `## Design`: a Mermaid flowchart with a box per file,
+marked new, changed, reused or removed, and an arrow for each import, call or write between them
+(see [`agents/planner.md`](agents/planner.md)). GitHub draws it, and so does the dashboard.
+
+Intake decides whether the developer sees it before the build, with `DESIGN: review` for a structural
+change: a new module, a new dependency between modules, the data model, a public interface, or a change
+that cuts across the code. The issue's `labels.design` label asks for it too, and so does a risk the
+project lists in `design.review` of `factory.config.mjs`, such as `["high"]`. Then the job waits in
+`needs-design` after the plan. On the dashboard, or with `job approve <issue>`, the developer approves
+it and the build starts; or says what to change, and it goes back to the planner, whose new design
+waits again.
+
+After each build, the factory draws the branch's own design from its diff and the imports of the files it
+touches, and compares the two: a file the plan did not draw, one it drew and the branch did not touch, one
+done otherwise than planned, and an import between drawn files that the plan has no arrow for. The
+job's Design page draws both, the review brief says where they part, and `job design <issue>` prints them
+as Mermaid. The architecture reviewer starts from it. Imports are followed in JavaScript and TypeScript;
+in other languages the built design shows the changed files alone.
 
 ## What the factory never does
 
@@ -116,6 +140,10 @@ What it does for the developer beyond the board:
   look first, the criteria as verified, why the risk, what each round found and what the next did about
   it, the reviewers' notes, the requirements touched, the changed files, and the commands to try it. It
   reads well pasted into the pull request.
+- **It draws the design.** A job's Design page draws the design the planner meant and, from the first
+  build, the one the branch has, with where they part marked on both and listed below. A job that waits
+  for its design to be approved opens on it, with the approval beside the question (see "The design"
+  above). The drawing follows the arrows from left to right, or top to bottom when the page is narrow.
 - **The developer steers.** A running job can be paused, and resumed later; a job that stopped after its
   last round can be run again from the stage it stopped in, the files that stage wrote set aside; any job
   but a finished one can be dropped. The dashboard only writes the request, as `request.json` in the job's
@@ -294,6 +322,8 @@ from then on, only a later source or a closed decision changes it.
   `job feedback <issue>` on standard input, and continue from what it prints. To a job in
   `needs-info` it is the answer to intake's questions, and is also posted on the issue: say so first
   when the words do not read as one.
+- Approve the planned design of a job in `needs-design`: `job approve <issue>`. To change it, the
+  feedback goes to `job feedback <issue>` as above, and back to the planner.
 - Stop a job: `job drop <issue>`. Its branch and worktree stay.
 
 Read an agent's file only to answer the developer. The next agent reads it, and your context has to

@@ -1,6 +1,7 @@
 // The dashboard's page: the board at #board, a job at #<issue>, one of its files at #<issue>/<path>.
 import { activityView, nowLine } from "./activity.js";
 import { faceFor } from "./crew.js";
+import { designView } from "./design.js";
 import { chip, el, inlineNodes, link, markdown, TONES, words } from "./dom.js";
 import {
   ASKING,
@@ -128,6 +129,13 @@ function status(job) {
   if (stage === "needs-info")
     return ["Intake asked on ", link(job.issueUrl, "the issue"), ". Answer here or there."];
   if (stage === "needs-human") return [`Stopped: ${why}.`];
+  if (stage === "needs-design") {
+    return [
+      "The planner drew the design, and it waits for you: approve it, or say what to change. ",
+      el("a", { href: `#${job.issue}/design` }, "See the design"),
+      ".",
+    ];
+  }
   if (stage === "merged" && job.served) {
     return [
       "Merged and deployed to the test environment (",
@@ -204,6 +212,7 @@ async function send(job) {
 const ASKS = {
   "needs-info": ["Your answer", "Answer, and post it on the issue"],
   "needs-human": ["What should the factory do?", "Send to the factory"],
+  "needs-design": ["What should change in the design?", "Send it back to the planner"],
   "handed-over": ["Changes to ask for", "Send to the factory"],
 };
 
@@ -393,12 +402,16 @@ const controlWords = (job, asked) =>
     pause: "Pause",
     resume: `Resume ${job.again ?? ""}`.trim(),
     retry: AGAIN[job.again] ?? "Run again",
+    approve: "Approve the design",
     drop: "Drop",
   })[asked];
 
 /** When what was asked happens. */
 function whenDone(job) {
   if (job.request === "pause") return "It stops before its next step.";
+  if (job.request === "approve") {
+    return "An open factory run starts the build within seconds; otherwise the next /factory run does.";
+  }
   if (job.request === "drop" && !ASKING.includes(job.stage) && job.stage !== "paused") {
     return "It stops when its current step ends.";
   }
@@ -434,7 +447,7 @@ function controls(job, all = true) {
       alert,
     );
   }
-  const shown = (job.controls ?? []).filter((asked) => all || ["resume", "retry"].includes(asked));
+  const shown = (job.controls ?? []).filter((asked) => all || ["resume", "retry", "approve"].includes(asked));
   if (shown.length === 0) return alert;
   return el(
     "div",
@@ -442,7 +455,7 @@ function controls(job, all = true) {
     shown.map((asked) => {
       const button = el(
         "button",
-        { type: "button", className: asked === "drop" ? "quiet danger" : "quiet" },
+        { type: "button", className: { drop: "quiet danger", approve: "" }[asked] ?? "quiet" },
         controlWords(job, asked),
       );
       button.addEventListener("click", () => {
@@ -479,6 +492,7 @@ const columnOf = (job) =>
 function flag(job) {
   if (job.stage === "needs-info") return ["ask", "Waiting on your answer"];
   if (job.stage === "needs-human") return ["ask", "Stopped: needs you"];
+  if (job.stage === "needs-design") return ["ask", "Design to approve"];
   if (job.stage === "handed-over")
     return job.conflicts ? ["bad", "Conflicts with main"] : ["review", "Ready for review"];
   if (job.stage === "merged") {
@@ -700,16 +714,25 @@ function briefView(text) {
 async function jobPage(job, wanted) {
   const listed = await (await fetch(`/api/jobs/${job.issue}/files`)).json();
   const briefed = job.round > 0;
-  const files = briefed ? [{ path: "brief", verdict: null }, ...listed] : listed;
+  // Once there is a plan, its design is a page of its own, beside the brief.
+  const planned = job.history.some(({ stage }) => stage === "plan") && job.stage !== "plan";
+  const files = [
+    ...(briefed ? [{ path: "brief", verdict: null }] : []),
+    ...(planned ? [{ path: "design", verdict: null }] : []),
+    ...listed,
+  ];
   const open =
     files.find((file) => file.path === wanted) ??
+    (job.stage === "needs-design" ? files.find((file) => file.path === "design") : null) ??
     (briefed && BRIEF_FIRST.includes(job.stage) ? files[0] : null) ??
     files.findLast((file) => file.path.endsWith(".md"));
-  const address =
-    open.path === "brief"
-      ? `/api/jobs/${job.issue}/brief`
-      : `/api/jobs/${job.issue}/files/${encodeURI(open.path)}`;
-  const text = await (await fetch(address)).text();
+  const address = {
+    brief: `/api/jobs/${job.issue}/brief`,
+    design: `/api/jobs/${job.issue}/design`,
+  }[open.path] ?? `/api/jobs/${job.issue}/files/${encodeURI(open.path)}`;
+  const response = await fetch(address);
+  const text = open.path === "design" ? null : await response.text();
+  const design = open.path === "design" && response.ok ? await response.json() : null;
   const folders = Map.groupBy(files, ({ path }) =>
     path.includes("/") ? path.split("/")[0] : "job",
   );
@@ -757,7 +780,11 @@ async function jobPage(job, wanted) {
       el(
         "div",
         { className: "file" },
-        open.path === "brief"
+        open.path === "design"
+          ? design
+            ? designView(design, job)
+            : el("p", {}, "The design cannot be read.")
+          : open.path === "brief"
           ? briefView(text)
           : !open.path.endsWith(".md")
             ? // biome-ignore lint/suspicious/noControlCharactersInRegex: a log's colour codes

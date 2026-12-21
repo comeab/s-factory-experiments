@@ -166,6 +166,7 @@ const SAYS = {
   "handed-over": (n) => `#${n} waits for the guests' verdict.`,
   "needs-info": (n) => `Chef! #${n} has a question for you.`,
   "needs-human": (n) => `Chef! #${n} is stuck and needs you.`,
+  "needs-design": (n) => `Chef! #${n}'s recipe waits for your nod.`,
   merged: (n) => `#${n} served in the main dining room.`,
   test: (n) => `The diners try #${n}.`,
   analysis: (n) => `Debrief on #${n}.`,

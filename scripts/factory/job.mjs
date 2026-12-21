@@ -9,21 +9,26 @@
 //                                                    issue's answers, say
 //   node scripts/factory/job.mjs show <issue>        the current stage again, for resuming
 //   node scripts/factory/job.mjs hand-over <issue>   push the branch and open its pull request
-//   node scripts/factory/job.mjs feedback <issue>    the developer's words (stdin), and go again
+//   node scripts/factory/job.mjs feedback <issue>    the developer's words (stdin), and go again; for a
+//                                                    design that waits, what to change in it
+//   node scripts/factory/job.mjs approve <issue>     approve the planned design that waits, and build it
+//   node scripts/factory/job.mjs design <issue>      the planned design, the built one, and the drift
 //   node scripts/factory/job.mjs wait                return when a waiting job can move on: an answer on
 //                                                    the dashboard, a conflict, or a change to test
 //   node scripts/factory/job.mjs drop <issue>        stop a job; keeps its branch and worktree
 //
-// The dashboard asks for a job to be paused, resumed, run again or dropped with a request in its
+// The dashboard asks for a job to be paused, resumed, run again, approved or dropped with a request in its
 // folder; `next`, and `show` for a job a run left at work, carry it out.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { config } from "./config.mjs";
 import { deployed, hasEnvironment, runsThere } from "./deployed.mjs";
+import { designReport } from "./design.mjs";
 import {
   ASKING,
   action,
+  afterApproval,
   afterFeedback,
   againFiles,
   CONCURRENCY,
@@ -44,6 +49,7 @@ import {
   ANSWER,
   allJobs,
   conflictsWithMain,
+  designsOf,
   folderOf,
   gh,
   git,
@@ -196,6 +202,9 @@ function create(issue) {
     round: 0,
     roundLimit: MAX_ROUNDS,
     feedback: 0,
+    // Whether the developer sees the planned design before the build, besides when intake asks.
+    designAsked: labels.includes(config().labels.design),
+    designRisks: config().design.review,
     folder: folderOf(issue),
     worktree: worktreeOf(issue),
     history: [],
@@ -400,6 +409,21 @@ function retry(job) {
   print(job);
 }
 
+/** The developer approved the planned design: the build starts. */
+function approve(job) {
+  const change = afterApproval(job);
+  requireSlot(job.issue);
+  Object.assign(job, change, { tokens: tokensOf(job) });
+  saveJob(job);
+  print(job);
+}
+
+/** The planned design, the built one and where they part, as Markdown: for the architecture review. */
+function design(job) {
+  const { planned, built } = designsOf(job);
+  console.log(designReport(planned, built));
+}
+
 /**
  * Moves the job on, as the developer asked on the dashboard when they did. A pause waits for the
  * step that ends now to be recorded, and holds the job before the next one.
@@ -409,6 +433,7 @@ function next(job) {
   if (asked === "drop") drop(job, "the developer dropped it on the dashboard");
   else if (asked === "resume") resume(job);
   else if (asked === "retry") retry(job);
+  else if (asked === "approve") approve(job);
   else {
     move(job);
     if (asked === "pause" && !WAITING.has(job.stage) && !FINISHED.has(job.stage)) park(job);
@@ -463,7 +488,11 @@ function feedback(job, words) {
   job.feedback += 1;
   writeFileSync(join(job.folder, `feedback-${job.feedback}.md`), `${words}\n`);
   if (asked) return intakeAgain(job, fetchIssue(job.issue), "answered");
-  if (change.stage === "plan") retire(job, "plan.md");
+  // A plan made again is a design to see again.
+  if (change.stage === "plan") {
+    retire(job, "plan.md");
+    delete job.designApproved;
+  }
   if (change.stage === "test") retire(job, "test.md");
   Object.assign(job, change, { why: "feedback" });
   saveJob(job);
@@ -599,6 +628,8 @@ const COMMANDS = {
   "hand-over": (issue) => handOver(loadJob(issue)),
   feedback: (issue) => feedback(loadJob(issue), readFileSync(0, "utf8").trim()),
   drop: (issue) => drop(loadJob(issue), "the developer dropped it"),
+  approve: (issue) => approve(loadJob(issue)),
+  design: (issue) => design(loadJob(issue)),
 };
 
 main(([command, issue]) => {

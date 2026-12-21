@@ -2,12 +2,16 @@
 // what the orchestrator does at each stage. job.mjs reads and writes the files around it.
 // The flow is described in docs/factory/README.md.
 import { branchProblems, titleProblems } from "./conventions.mjs";
+import { designProblem } from "./design.mjs";
 
 export const CONCURRENCY = 2;
 export const MAX_ROUNDS = 3;
 
-/** Stages in which a job waits for a person's words, and takes them. */
-export const ASKING = new Set(["needs-info", "needs-human", "handed-over"]);
+/**
+ * Stages in which a job waits for a person's words, and takes them. In needs-design the planned
+ * design waits for the developer to approve it, or to say what to change.
+ */
+export const ASKING = new Set(["needs-info", "needs-design", "needs-human", "handed-over"]);
 /**
  * Those, the one that waits for the test environment, and a job the developer paused. A job that
  * waits holds no slot.
@@ -16,6 +20,7 @@ export const WAITING = new Set([...ASKING, "merged", "paused"]);
 export const FINISHED = new Set(["delivered", "dropped"]);
 
 const RISKS = ["low", "medium", "high"];
+const DESIGNS = ["review", "none"];
 const SURFACES = ["interface", "security"];
 
 /** A move the pipeline does not allow. The message says what is missing. */
@@ -117,9 +122,24 @@ function reviewersOfCode(job, checks) {
   return { why: why.join("; "), surfaces, reviewers };
 }
 
-function intakeFields(text, issue) {
-  const { RISK: risk, BRANCH: branch = "" } = header(text);
+/**
+ * Whether the developer sees the planned design before anything is built, and why: intake judged the
+ * change structural, the issue has the label that asks for it, or the project wants it at this risk.
+ * `job.designAsked` and `job.designRisks` are set when the job is created.
+ */
+function designOf(said, job, risk) {
+  const why = [
+    said === "review" && "intake found the change structural",
+    job.designAsked && "the issue asks for it",
+    job.designRisks?.includes(risk) && `the project reviews the design of every ${risk} risk change`,
+  ].filter(Boolean);
+  return { design: why.length > 0 ? "review" : "none", designWhy: why.join("; ") || null };
+}
+
+function intakeFields(text, issue, job) {
+  const { RISK: risk, BRANCH: branch = "", DESIGN: design } = header(text);
   require(RISKS.includes(risk), `intake.md: RISK must be one of ${RISKS.join(", ")}`);
+  require(DESIGNS.includes(design), `intake.md: DESIGN must be one of ${DESIGNS.join(", ")}`);
   require(header(text).SURFACES, "intake.md: SURFACES is missing");
   const surfaces = surfacesIn(text, "intake.md");
   const { errors, warnings } = branchProblems(branch);
@@ -129,7 +149,7 @@ function intakeFields(text, issue) {
       ?.startsWith(
         `${issue}-`,
       ), `intake.md: BRANCH must be <type>/${issue}-<slug>. ${errors.join(" ")}`);
-  return { risk, surfaces, branch, reviewers: reviewersFor(risk, surfaces) };
+  return { risk, surfaces, branch, reviewers: reviewersFor(risk, surfaces), ...designOf(design, job, risk) };
 }
 
 /**
@@ -211,7 +231,7 @@ export function decide(job, read, tree) {
       requireText(job, read, answer === "READY");
       if (answer === "READY") {
         if (job.bug) requireReproduced(read);
-        return { stage: "plan", why: "ready", ...intakeFields(read("intake.md"), job.issue) };
+        return { stage: "plan", why: "ready", ...intakeFields(read("intake.md"), job.issue, job) };
       }
       require(section(read("intake.md"), "Questions"), "intake.md has no ## Questions to ask");
       return { stage: "needs-info", why: "intake has questions" };
@@ -222,6 +242,11 @@ export function decide(job, read, tree) {
         return { stage: "needs-human", why: "the plan is blocked: plan.md" };
       }
       require(section(read("plan.md"), "Tasks"), "plan.md has no ## Tasks for the builder");
+      const problem = designProblem(read("plan.md"));
+      require(!problem, problem);
+      if (job.design === "review" && !job.designApproved) {
+        return { stage: "needs-design", why: "the planned design waits for you: plan.md" };
+      }
       return { stage: "build", round: 1, why: "planned" };
     }
 
@@ -350,6 +375,12 @@ export function afterFeedback(job) {
   return { stage: "build", round: job.round + 1, roundLimit: job.round + MAX_ROUNDS };
 }
 
+/** The developer approved the planned design: the build starts from it. */
+export function afterApproval(job) {
+  require(job.stage === "needs-design", `#${job.issue} has no design waiting, it is in ${job.stage}`);
+  return { stage: "build", round: 1, designApproved: true, why: "the developer approved the design" };
+}
+
 /** What the orchestrator does now: agents to start, a command to run, or who the job waits for. */
 export function action(job, has) {
   const round = `round-${job.round}`;
@@ -430,11 +461,13 @@ export function againFiles(job, read) {
 
 /**
  * What the developer may ask of a job now: `pause` one at work, which stops before its next step;
- * `resume` one paused; `retry` the stage that stopped and needs them; `drop` any that is not finished.
+ * `resume` one paused; `retry` the stage that stopped and needs them; `approve` the design that waits
+ * for them; `drop` any that is not finished.
  */
 export function controlsFor(job) {
   if (FINISHED.has(job.stage)) return [];
   if (job.stage === "paused") return ["resume", "drop"];
+  if (job.stage === "needs-design") return ["approve", "drop"];
   if (stoppedIn(job)) return ["retry", "drop"];
   if (WAITING.has(job.stage)) return ["drop"];
   return ["pause", "drop"];

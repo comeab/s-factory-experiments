@@ -2,6 +2,7 @@
 // agents wrote. Where to look first, every criterion with its evidence, what each review asked and
 // what the next round did about it, the gaps the pull request states, the files it changes, and how
 // to try it. It adds nothing of its own: each part names the file it comes from.
+import { driftLines, driftOf } from "./design.mjs";
 import { header, section } from "./pipeline.mjs";
 
 const VERDICTS = { PASS: "passed", CHANGES: "asked for changes", TEXT: "asked to correct the text" };
@@ -119,11 +120,33 @@ function tryIt(job, checks, here) {
 }
 
 /**
+ * The design, for the reviewer: whether the developer approved it before the build, and where the
+ * branch left it. The diagrams are on the job's Design page, and `job design` prints them.
+ */
+function design(job, designs) {
+  const { planned, built } = designs ?? {};
+  if (!planned) return [];
+  const approval =
+    job.design === "review" && job.designApproved
+      ? `The developer approved the planned design before the build (${job.designWhy ?? "it was asked for"}).`
+      : "Nobody reviewed the planned design before the build.";
+  return [
+    "## The design",
+    [
+      approval,
+      "Where the branch left the plan, file by file and import by import:",
+      built ? driftLines(driftOf(planned, built)) : "The branch cannot be read, so this is not known.",
+      `Both designs are drawn on the job's Design page, and \`node scripts/factory/job.mjs design ${job.issue}\` prints them.`,
+    ].join("\n\n"),
+  ];
+}
+
+/**
  * The brief, as Markdown. `read(file)` reads the job's folder; `files` are the changed files as
  * [{ path, added, removed }], or null; `checks` the gate's [name, command] for them; `here` says the
- * worktree still holds the branch.
+ * worktree still holds the branch; `designs` the planned and the built design, as design.mjs reads them.
  */
-export function brief(job, read, { files = null, checks = [], here = false, tokens = null } = {}) {
+export function brief(job, read, { files = null, checks = [], here = false, tokens = null, designs = null } = {}) {
   const [verified, handover] = latest(job, read, "handover.md");
   const look = section(handover ?? "", "For the developer");
   const criteria = section(handover ?? "", "Criteria");
@@ -138,6 +161,7 @@ export function brief(job, read, { files = null, checks = [], here = false, toke
       ? [`## The criteria, as verified in round ${verified}`, criteria]
       : ["## The criteria", "Not verified yet."]),
     ...(why ? ["## Why this risk", why] : []),
+    ...design(job, designs),
     ...rounds(job, read),
     ...forTheReviewer(job, read),
     ...(touched ? ["## Requirements this change touches", touched] : []),

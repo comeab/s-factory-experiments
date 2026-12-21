@@ -10,6 +10,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { config } from "./config.mjs";
+import { builtDesign, plannedDesign } from "./design.mjs";
 import { numbers } from "./numbers.mjs";
 import { Refused } from "./pipeline.mjs";
 
@@ -108,6 +110,67 @@ export function treeOf(job) {
     head: git(job.worktree, "rev-parse", "HEAD"),
     clean: git(job.worktree, "status", "--porcelain") === "",
     commits: Number(git(job.worktree, "rev-list", "--count", "origin/main..HEAD")),
+  };
+}
+
+/**
+ * Where a job's branch can be read with Git: its worktree while it is there, else its merge on main;
+ * null when neither is. `range` is what the branch changed, `show(path)` a file of its tip, or null.
+ */
+export function branchOf(job) {
+  const here = !job.merge && existsSync(job.worktree);
+  if (!job.merge && !here) return null;
+  const cwd = here ? job.worktree : REPO;
+  const tip = job.merge ?? "HEAD";
+  const ask = (...args) =>
+    execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  return {
+    here,
+    tip,
+    range: job.merge ? [`${job.merge}^`, job.merge] : ["origin/main...HEAD"],
+    ask,
+    show: (path) => {
+      try {
+        return here ? readFileSync(join(cwd, path), "utf8") : ask("show", `${tip}:${path}`);
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+// What is no part of a design: tests, documents, and what tools write.
+const NOT_DESIGN = [/\.md$/, /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|[\w.-]+\.lock)$/, /__snapshots__\//];
+
+/** The design a job's branch has, drawn from its diff and imports, or null when Git cannot say. */
+export function builtDesignOf(job) {
+  const branch = branchOf(job);
+  if (!branch) return null;
+  try {
+    const lines = (...args) => branch.ask(...args).trim().split("\n").filter(Boolean);
+    const changes = lines("diff", "--name-status", "--no-renames", ...branch.range).map((line) => {
+      const [status, path] = line.split("\t");
+      return { status, path };
+    });
+    if (changes.length === 0) return null;
+    const files = new Set(lines("ls-tree", "-r", "--name-only", branch.tip));
+    const ignore = (path) => config().tests.file.test(path) || NOT_DESIGN.some((pattern) => pattern.test(path));
+    return builtDesign(changes, { files, read: branch.show, ignore });
+  } catch {
+    return null;
+  }
+}
+
+/** A job's designs: the one plan.md draws, and once something is built, the branch's. */
+export function designsOf(job) {
+  return {
+    planned: plannedDesign(readerOf(job)("plan.md")),
+    built: job.round > 0 ? builtDesignOf(job) : null,
   };
 }
 

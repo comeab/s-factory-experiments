@@ -5,6 +5,7 @@
 // A few jobs stand still, waiting on the developer or finished; the others move along the line every
 // few seconds and start again, so a theme's floor can be watched at work.
 import { signalOf } from "./activity.mjs";
+import { builtDesign, driftOf, plannedDesign } from "./design.mjs";
 import { byStage } from "./numbers.mjs";
 import { controlsFor, stoppedIn } from "./pipeline.mjs";
 
@@ -289,6 +290,9 @@ export function demoJobs(now = Date.now()) {
       stage: "needs-human",
       round: 3,
       risk: "high",
+      design: "review",
+      designWhy: "the project reviews the design of every high risk change",
+      designApproved: true,
       why: "the verifier escalated: round-3/handover.md, in the last of 3 rounds",
       history: history(
         [["intake"], ["plan"], ["build", 1], ["gate", 1], ["review", 1], ["build", 2], ["gate", 2],
@@ -313,6 +317,16 @@ export function demoJobs(now = Date.now()) {
         issue: "> Merge two customer accounts that belong to the same person.\n>\n> AC-03: the merged account keeps both order histories.",
       },
       tokens: tokens(182000),
+    }),
+    job(160, "Saved carts across devices", {
+      stage: "needs-design",
+      risk: "medium",
+      design: "review",
+      designWhy: "intake found the change structural",
+      why: "the planned design waits for you: plan.md",
+      branch: "feat/160-saved-carts",
+      history: history([["intake"], ["plan"], ["needs-design", 0, "the planned design waits for you"]], now, 9 * MINUTE),
+      tokens: tokens(21000),
     }),
     job(146, "Bulk-edit product prices", {
       stage: "paused",
@@ -534,4 +548,96 @@ export function demoHistory(now = Date.now()) {
     }
   }
   return jobs;
+}
+
+// ---- The designs behind the demo's jobs ---------------------------------------------------------
+
+const mermaid = (lines) => `PLAN: READY\n\n## Design\n\n\`\`\`mermaid\n${lines.join("\n")}\n\`\`\`\n`;
+const imports = (...paths) => paths.map((path) => `import { x } from "${path}";`).join("\n");
+
+/** What each demo job's planner drew, and what its branch would have: its changes and their imports. */
+const DESIGNS = {
+  160: {
+    plan: [
+      "flowchart LR",
+      '  login["web/src/auth/afterSignIn.ts"]:::changed -->|merges the guest cart| hook["web/src/cart/useCart.ts"]:::changed',
+      '  local["web/src/cart/localCart.ts"]:::removed -.->|replaced by| hook',
+      '  hook -->|GET and PUT /cart| route["api/src/routes/cart.ts"]:::new',
+      '  route --> carts["api/src/cart/savedCarts.ts"]:::new',
+      '  route -->|who is asking| session["api/src/auth/session.ts"]:::reused',
+      '  carts -->|a row per customer| table[("api/migrations/0042_saved_carts.sql")]:::new',
+    ],
+  },
+  127: {
+    plan: [
+      "flowchart LR",
+      '  page["src/web/accounts/MergePage.tsx"]:::new -->|POST /accounts/merge| route["src/routes/accounts.ts"]:::changed',
+      '  route -->|support role only| roles["src/auth/roles.ts"]:::reused',
+      '  route --> merge["src/accounts/merge.ts"]:::new',
+      '  merge -->|one transaction| db[("src/db/transaction.ts")]:::reused',
+      '  merge -->|names both accounts| audit["src/audit/log.ts"]:::reused',
+    ],
+    changes: [
+      ["A", "src/accounts/merge.ts"],
+      ["A", "src/accounts/moves.ts"],
+      ["M", "src/routes/accounts.ts"],
+      ["M", "src/web/accounts/MergePage.tsx"],
+      ["A", "src/accounts/merge.test.ts"],
+    ],
+    sources: {
+      "src/routes/accounts.ts": imports("../accounts/merge.js", "../auth/roles.js"),
+      "src/accounts/merge.ts": imports("./moves.js", "../db/transaction.js", "../audit/log.js"),
+      "src/accounts/moves.ts": imports("../db/transaction.js"),
+      "src/web/accounts/MergePage.tsx": imports("../api/client"),
+    },
+    others: ["src/auth/roles.ts", "src/db/transaction.ts", "src/audit/log.ts", "src/web/api/client.ts"],
+  },
+  120: {
+    plan: ["flowchart LR", '  lookup["src/coupons.ts"]:::changed --> table[("src/db/coupons.ts")]:::reused'],
+    changes: [["M", "src/coupons.ts"], ["A", "src/coupons.test.ts"], ["M", "docs/specs/coupons.md"]],
+    sources: { "src/coupons.ts": imports("./db/coupons.js") },
+    others: ["src/db/coupons.ts"],
+  },
+};
+// The moving jobs: each draws its own files, and builds them as drawn.
+for (const [issue, [main, second]] of Object.entries(FILES)) {
+  const folder = (path) => path.split("/").slice(0, -1).join("/");
+  const store = `${folder(main)}/repository.ts`;
+  DESIGNS[issue] = {
+    plan: [
+      "flowchart LR",
+      `  main["${main}"]:::${issue === "152" ? "changed" : "new"} --> second["${second}"]:::changed`,
+      `  main --> store["${store}"]:::reused`,
+    ],
+    changes: [[issue === "152" ? "M" : "A", main], ["M", second]],
+    sources: { [main]: imports(`./${second.split("/").at(-1)}`, "./repository.js") },
+    others: [store],
+  };
+}
+
+/** A demo job's designs, as the dashboard's /api/jobs/<n>/design gives them, or null. */
+export function demoDesign(issue) {
+  const job = demoJobs().find((one) => one.issue === issue);
+  const made = DESIGNS[issue];
+  if (!job) return null;
+  const planned = made ? plannedDesign(mermaid(made.plan)) : null;
+  const built =
+    made?.changes && job.round > 0
+      ? builtDesign(
+          made.changes.map(([status, path]) => ({ status, path })),
+          {
+            files: new Set([...made.changes.map(([, path]) => path), ...made.others]),
+            read: (path) => made.sources[path] ?? null,
+            ignore: (path) => /\.test\.|\.md$/.test(path),
+          },
+        )
+      : null;
+  return {
+    planned,
+    built,
+    drift: planned && built ? driftOf(planned, built) : null,
+    review: job.design === "review",
+    why: job.designWhy ?? null,
+    approved: Boolean(job.designApproved),
+  };
 }

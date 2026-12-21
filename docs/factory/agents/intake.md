@@ -29,6 +29,11 @@ answer is ready, or the questions that stand in the way.
    - **Surfaces:** `interface` when a user sees the change; `security` when it touches identity,
      permissions, who may see which records, audit, files, exports, data kept on a device, input from
      outside, or a new dependency.
+   - **Design:** `review` when the change is structural, so the developer sees the plan's design
+     before the build: a new module or service, a new dependency between modules, a change to the
+     data model or a migration, a public interface (an API, an event, a file format), or a change that
+     cuts across the code, such as caching, retries or permissions. `none` for the rest. The issue's
+     `design-review` label, and the project's `design.review` risks, ask for it whatever you answer.
    - **Branch:** `<type>/<issue>-<slug>`, by the project's own branch rules where `rules` names them:
      `type` from the change (`feat`, `fix`, `docs`, `chore`), and `slug` three to five words of the
      issue's title, lower case, joined by hyphens. Choose it without asking.
@@ -98,13 +103,14 @@ INTAKE: READY | NOT-READY
 TEXT: current | outdated | approved
 RISK: low | medium | high
 SURFACES: none | interface | security | interface, security
+DESIGN: review | none
 BRANCH: <type>/<issue>-<slug>
 REPRODUCED: yes | no | waived
 
 ## Why
 
 The readiness of each part, the assumptions a provisional one is built to, and what makes the risk
-what it is. Then what you learned that the planner needs, also when the answer is `NOT-READY`.
+what it is, and for `DESIGN: review` what makes the change structural. Then what you learned that the planner needs, also when the answer is `NOT-READY`.
 
 ## Reproduction
 
@@ -116,7 +122,7 @@ a stubbed server. When there is none: what was tried, and what each try showed.
 For NOT-READY only.
 ```
 
-`RISK`, `SURFACES` and `BRANCH` are for `READY` only, and `REPRODUCED` and `## Reproduction` for a bug
+`RISK`, `SURFACES`, `DESIGN` and `BRANCH` are for `READY` only, and `REPRODUCED` and `## Reproduction` for a bug
 only. `## Questions` is posted on the issue word for word, in the language of the issue: numbered, each one
 answerable by itself, each with the readings you see and what each builds, the one you recommend
 marked, as [`job.md`](job.md) shows; the blocking ones first.

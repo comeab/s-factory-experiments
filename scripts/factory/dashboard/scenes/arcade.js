@@ -141,6 +141,7 @@ const SAYS = {
   "handed-over": (n) => `#${n} waits at the save point for a human player.`,
   "needs-info": (n) => `PAUSE: #${n} asks you a question.`,
   "needs-human": (n) => `PAUSE: #${n} is stuck. Your turn.`,
+  "needs-design": (n) => `PAUSE: #${n}'s level map needs your OK.`,
   merged: (n) => `#${n} jumps through the portal to main.`,
   test: (n) => `#${n} on the final stage.`,
   analysis: (n) => `Watching the replay of #${n}.`,
