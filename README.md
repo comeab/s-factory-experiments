@@ -8,6 +8,8 @@ needs a judgement for. It never chooses work, decides behaviour or merges.
 It was extracted from a production project, where it ran on real issues, and made project-neutral: every
 fact about a repository lives in one `factory.config.mjs`.
 
+![The dashboard as an assembly line: a crate per job moves along a conveyor past a station for each stage, with the crew's faces; two jobs that need the developer wait on red pallets below the line.](docs/factory/images/hero.webp)
+
 ## The line
 
 ```text
@@ -33,6 +35,37 @@ with or without the faces of the crew. It shows what each running agent is doing
 questions as choices, opens each pull request on a review brief, pauses, resumes, reruns and drops jobs,
 and charts the time and tokens of the line week by week. `FACTORY_DEMO=1 node scripts/factory/dashboard.mjs`
 shows them with made-up jobs.
+
+The same jobs in every look, as the demo shows them:
+
+<table>
+<tr>
+<td><img src="docs/factory/images/classic.webp" alt="The classic board: a column per stage, a card per job" width="300"><br>Classic board</td>
+<td><img src="docs/factory/images/silent-picture.webp" alt="The silent picture look: giant gears in black and white, told in intertitles" width="300"><br>Silent picture</td>
+<td><img src="docs/factory/images/kitchen.webp" alt="The restaurant kitchen look: order tickets move from the printer to the stove and the pass" width="300"><br>Restaurant kitchen</td>
+</tr>
+<tr>
+<td><img src="docs/factory/images/mission-control.webp" alt="The mission control look: rockets from the proposal to liftoff and orbit" width="300"><br>Mission control</td>
+<td><img src="docs/factory/images/pit-lane.webp" alt="The pit lane look: race cars through scrutineering and the pit stop" width="300"><br>Pit lane</td>
+<td><img src="docs/factory/images/arcade.webp" alt="The retro arcade look: pixel levels with a boss per reviewer" width="300"><br>Retro arcade</td>
+</tr>
+<tr>
+<td><img src="docs/factory/images/metro.webp" alt="The metro map look: a train per job on a transit line" width="300"><br>Metro map</td>
+<td><img src="docs/factory/images/post-office.webp" alt="The post office look: parcels sorted, franked and sent out in the van" width="300"><br>Post office</td>
+<td><img src="docs/factory/images/guild.webp" alt="The medieval guild look: scrolls drafted, forged and sealed in wax" width="300"><br>Medieval guild</td>
+</tr>
+</table>
+
+Inside a job: an agent's question answered with a click, what each agent is doing (one of them flagged as
+looking stuck), and the numbers of the line.
+
+<table>
+<tr>
+<td><img src="docs/factory/images/answer.webp" alt="A stopped job's page: the verifier's question with three suggested answers, the recommended one chosen and written into the answer" width="300"></td>
+<td><img src="docs/factory/images/live.webp" alt="A job in review: one reviewer finished, one working, and the security reviewer flagged for running the same failing test again and again" width="300"></td>
+<td><img src="docs/factory/images/numbers.webp" alt="The numbers page: pull requests and tokens by week, tokens and time by stage, and how often each review sent work back" width="300"></td>
+</tr>
+</table>
 
 Beside the line:
 
