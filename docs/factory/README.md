@@ -129,7 +129,7 @@ as a scene on the shared floor of `dashboard/scenes/floor.js`: `dashboard/themes
 dashboard with made-up jobs that move along the line, and keeps no answer.
 
 Tokens are counted from the transcripts Claude Code keeps of each agent. The session that runs the
-factory is not counted.
+factory is not counted, and neither is a run in GitHub Copilot, whose agents leave no such transcript.
 
 ## Requirements and their proof
 
@@ -291,7 +291,10 @@ last the whole run.
 | Tokens, and the numbers of a job | `scripts/factory/tokens.mjs`, `scripts/factory/numbers.mjs` |
 | Jobs, texts and worktrees, ignored by Git | `.factory/` in the main checkout |
 
-The agents run in Claude Code only: the pipeline depends on its subagents. The scripts do not.
+The agents run in Claude Code, from `.claude/`, or in GitHub Copilot, from `.github/agents/` and
+`.github/skills/factory/`, wherever Copilot can start a custom agent as a subagent: the pipeline depends
+on subagents. The scripts do not. Each agent file of either is a pointer to its procedure here, and the
+two sets name the same agents with the same descriptions.
 
 The reviews borrow ideas, in our own words, from three MIT-licensed sets: Matt Pocock's
 `improve-codebase-architecture` and `diagnosing-bugs` (architecture, reproduction), Lauren Tan's pstack

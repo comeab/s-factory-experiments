@@ -1,4 +1,4 @@
-# Software factory for Claude Code
+# Software factory for Claude Code and GitHub Copilot
 
 An agent pipeline that takes the GitHub issues a developer hands it to pull requests a person reviews and
 merges, then tests what was merged on a test environment and sends the bugs back through the same line.
@@ -51,7 +51,8 @@ Beside the line:
 - Node 22 or later, and `npm install` for the packages in `package.json`. Use a package wherever it
   makes the work simpler; the dashboard's themes draw with `lit-html` and take their type from
   Fontsource.
-- Claude Code: the pipeline's agents are its subagents, and `/factory` is its skill.
+- Claude Code or GitHub Copilot: the pipeline's agents are its subagents, and `/factory` is its skill.
+  Both point at the same procedures in `docs/factory/agents/`; only Claude Code's tokens are counted.
 - Docker, only when tests need a service such as a database.
 
 ## Adopting it
@@ -77,7 +78,8 @@ labels an issue and runs `/factory run`.
 | `docs/factory/agents/` | each agent's procedure |
 | `docs/factory/registry.md`, `docs/factory/issue-form.md` | the registry's shape, and the work issue's fields |
 | `docs/specs/`, `docs/desired/`, `docs/desires/` | the formats of what is built, what was asked, and the batches of desires |
-| `.claude/agents/`, `.claude/skills/factory/` | the agents and the `/factory` command |
+| `.claude/agents/`, `.claude/skills/factory/` | the agents and the `/factory` command, for Claude Code |
+| `.github/agents/`, `.github/skills/factory/` | the same agents and command, for GitHub Copilot |
 | `.github/workflows/issue-freshness.yml` | the daily mark of issues something moved under |
 
 The factory's own tests: `node --test scripts/factory/*.test.mjs`.

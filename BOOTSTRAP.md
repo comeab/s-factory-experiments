@@ -41,6 +41,7 @@ From this repository into the target, at the same paths:
 | `docs/specs/README.md`, `docs/desired/README.md`, `docs/desires/README.md` | the formats of what is built, what was asked, and the batches of desires |
 | `.claude/agents/factory-*.md` | the agents, each pointing at its procedure |
 | `.claude/skills/factory/SKILL.md` | the `/factory` command |
+| `.github/agents/factory-*.agent.md`, `.github/skills/factory/SKILL.md` | the same agents and command, for GitHub Copilot |
 | `.github/workflows/issue-freshness.yml` | the daily mark of issues something moved under |
 
 Leave out `README.md`, `BOOTSTRAP.md`, `factory.config.example.mjs` and `package.json`: they are this
@@ -169,7 +170,7 @@ issue before it merges.
 
 The target's copy is the target's: it may hold local changes. To bring in a newer factory:
 
-1. Compare `scripts/factory/`, `docs/factory/` and the `.claude` files of this repository with the target's
+1. Compare `scripts/factory/`, `docs/factory/`, the `.claude` files and the factory's `.github` files of this repository with the target's
    (`diff -r`), from the commit the target last took, which its pull request names.
 2. Take each change whose reason applies to the target; keep the target's own changes, and add new config
    fields with the target's values, and new packages of `package.json`.
