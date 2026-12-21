@@ -3,8 +3,15 @@
   "private": true,
   "type": "module",
   "description": "An agent software factory for Claude Code, to adopt into a repository with BOOTSTRAP.md",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test scripts/factory/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource/limelight": "^5.3.1",
+    "@fontsource/saira-stencil-one": "^5.3.1",
+    "lit-html": "^3.3.3"
   }
 }

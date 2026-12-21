@@ -47,7 +47,13 @@ Leave out `README.md`, `BOOTSTRAP.md`, `factory.config.example.mjs` and `package
 repository's, not the target's. Add `.factory/` to the target's `.gitignore`: jobs, worktrees and proofs
 live there.
 
-Done when every path of the table is in the target, and `git status` shows nothing else added.
+The factory's packages, the `dependencies` of this repository's `package.json`, go into the target's own
+`package.json`, as `devDependencies` when the target ships its dependencies, with the target's package
+manager. A target with no `package.json` at its root, such as a .NET or Python project, gets a private one
+that holds only these. Without them the dashboard still runs, on the classic board alone.
+
+Done when every path of the table is in the target, the packages are installed, and `git status` shows
+nothing else added besides the package manifest and its lockfile.
 
 ## 3. Write `factory.config.mjs`
 
@@ -133,7 +139,8 @@ In the target:
 1. `node --test scripts/factory/*.test.mjs`: the factory's own tests, with their own config.
 2. `node scripts/factory/job.mjs queue`: reads GitHub, lists what it would start, changes nothing.
 3. `node scripts/factory/dashboard.mjs`, then open <http://127.0.0.1:4700>: the board, and the
-   Requirements page with the registry's items in their groups. Stop the server you started.
+   Requirements page with the registry's items in their groups. Choose each theme in the header: none
+   says it did not load. Stop the server you started.
 4. When `services` is set: `node scripts/factory/services.mjs <one test command that needs it>`.
 5. `node scripts/factory/proof.mjs`, once a spec exists: every cited test runs, and `.factory/proof.json`
    is written.
@@ -165,5 +172,5 @@ The target's copy is the target's: it may hold local changes. To bring in a newe
 1. Compare `scripts/factory/`, `docs/factory/` and the `.claude` files of this repository with the target's
    (`diff -r`), from the commit the target last took, which its pull request names.
 2. Take each change whose reason applies to the target; keep the target's own changes, and add new config
-   fields with the target's values.
+   fields with the target's values, and new packages of `package.json`.
 3. Run step 7 again, and open a pull request that names this repository's commit.

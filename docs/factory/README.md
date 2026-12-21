@@ -96,6 +96,25 @@ and log of its folder. The answer is kept in the job's folder: an open run takes
 within seconds, and otherwise the next run does. The page answers this machine alone. A run starts it;
 so does `node scripts/factory/dashboard.mjs`.
 
+The header chooses the dashboard's look, for this browser:
+
+- **Classic board**: the columns above.
+- **Assembly line**: a factory floor, with a machine and a worker at each station and a crate per job
+  that glides along a conveyor belt. A job that waits on the developer is pulled off the line onto a red
+  pallet and its station's andon lamp flashes; rework runs back on a belt of its own, and the shift log
+  tells the latest moves.
+- **Silent picture**: the same floor in black and white, of giant gears, told in intertitles. A worker
+  whose job needs rescuing is caught in the works until someone answers.
+- **Faces**: a face for each agent and script of the crew, in the mood its jobs put it in: working,
+  stern after asking for changes, sweating on the last round, puzzled when it asked a question, stuck
+  when it needs the developer, celebrating a delivery.
+
+Under a themed floor, the jobs that wait on the developer keep their cards, to answer them on. The
+project's default is `dashboard` in `factory.config.mjs`; `?theme=` and `?faces=` in the address win over
+both, for a link or a screen on a wall. A theme is a stylesheet over `tokens.css`, and may draw the board
+as a scene: `dashboard/themes.js` lists them. `FACTORY_DEMO=1 node scripts/factory/dashboard.mjs` shows the
+dashboard with made-up jobs that move along the line, and keeps no answer.
+
 Tokens are counted from the transcripts Claude Code keeps of each agent. The session that runs the
 factory is not counted.
 

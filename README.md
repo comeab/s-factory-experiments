@@ -26,7 +26,10 @@ merged             by a person
 
 A round is one pass of build, gate and review; after three the job goes to the developer. A live dashboard
 on <http://127.0.0.1:4700> shows every job as a card on a board, takes the developer's answers, and maps
-the product's requirements.
+the product's requirements. Each developer picks its look in the header: the classic board, an **assembly
+line** with crates on a conveyor belt, or a **silent picture** of giant gears told in intertitles, with or
+without the faces of the crew. `FACTORY_DEMO=1 node scripts/factory/dashboard.mjs` shows them with made-up
+jobs.
 
 Beside the line:
 
@@ -44,7 +47,9 @@ Beside the line:
 ## What a project needs
 
 - A GitHub repository, and the `gh` CLI signed in.
-- Node 22 or later. The scripts use Node alone: no dependencies.
+- Node 22 or later, and `npm install` for the packages in `package.json`. Use a package wherever it
+  makes the work simpler; the dashboard's themes draw with `lit-html` and take their type from
+  Fontsource.
 - Claude Code: the pipeline's agents are its subagents, and `/factory` is its skill.
 - Docker, only when tests need a service such as a database.
 
@@ -66,6 +71,7 @@ labels an issue and runs `/factory run`.
 | --- | --- |
 | `factory.config.example.mjs` | every project-specific field, with an example; becomes the target's `factory.config.mjs` |
 | `scripts/factory/` | the pipeline, the gate, the proof, the sync, the formalizer and the dashboard; `config.mjs` reads the config |
+| `scripts/factory/dashboard/` | the dashboard's page; `themes.js` lists its themes, `scenes/` draws the themed floors, `faces.js` the crew |
 | `docs/factory/README.md` | how the factory works, for the orchestrating session and for people |
 | `docs/factory/agents/` | each agent's procedure |
 | `docs/factory/registry.md`, `docs/factory/issue-form.md` | the registry's shape, and the work issue's fields |

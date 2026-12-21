@@ -4,15 +4,17 @@
 // reads the pull requests that wait for their review.
 //
 //   node scripts/factory/dashboard.mjs        http://127.0.0.1:4700, or FACTORY_PORT
+//   FACTORY_DEMO=1 node scripts/factory/dashboard.mjs   made-up jobs, to see the themes
 //
 // It answers this machine only, as a job's folder quotes the issue and the code.
 import { execFile } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname, join, relative } from "node:path";
+import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { config } from "./config.mjs";
 import { hasEnvironment } from "./deployed.mjs";
+import { demoJobs } from "./demo.mjs";
 import { total } from "./numbers.mjs";
 import { ASKING, header, Refused, section } from "./pipeline.mjs";
 import { pullIn, question as pullQuestion, unsent } from "./pull.mjs";
@@ -25,18 +27,19 @@ const PULLS_MS = 60_000;
 const HOSTS = [`127.0.0.1:${PORT}`, `localhost:${PORT}`];
 const LONGEST_ANSWER = 20_000;
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PAGE = {
-  "/": ["dashboard/index.html", "text/html"],
-  "/style.css": ["dashboard/style.css", "text/css"],
-  "/app.js": ["dashboard/app.js", "text/javascript"],
-  "/markdown.js": ["dashboard/markdown.js", "text/javascript"],
-  "/diff.js": ["dashboard/diff.js", "text/javascript"],
-  "/texts.js": ["dashboard/texts.js", "text/javascript"],
-  "/requirements.js": ["dashboard/requirements.js", "text/javascript"],
-  "/dom.js": ["dashboard/dom.js", "text/javascript"],
-  // The colours, sizes and type the page is drawn with; a project may restyle it here.
-  "/tokens.css": ["dashboard/tokens.css", "text/css"],
+const DEMO = Boolean(process.env.FACTORY_DEMO);
+// The page is the files of dashboard/: its colours, sizes and type in tokens.css, which a project may
+// restyle, and its themes in themes/ and scenes/.
+const PAGE = join(HERE, "dashboard");
+const TYPES = {
+  ".html": "text/html",
+  ".css": "text/css",
+  ".js": "text/javascript",
+  ".woff2": "font/woff2",
 };
+// The installed packages the page loads, at /vendor/<package>/<file>: the themes' scenes are drawn
+// with lit-html, and their type comes from Fontsource.
+const VENDOR = ["lit-html", "@fontsource/limelight", "@fontsource/saira-stencil-one"];
 const VERDICTS = ["INTAKE", "PLAN", "BUILD", "GATE", "VERDICT", "HANDOVER", "TEST"];
 
 const verdictOf = (text) => {
@@ -185,17 +188,59 @@ export function filesOf(job) {
     }));
 }
 
+/** The folder of an installed package, looked for as Node does: in node_modules up the tree. */
+function packageFolder(name) {
+  for (let folder = HERE; ; folder = dirname(folder)) {
+    const candidate = join(folder, "node_modules", name);
+    if (existsSync(candidate)) return candidate;
+    if (dirname(folder) === folder) return null;
+  }
+}
+
+/**
+ * A file of the page or of a package it loads, as { status, type, body }, or null. Only a file of a
+ * known type, inside its own folder and not hidden, is read.
+ */
+export function pageFile(path) {
+  const vendor = /^\/vendor\/((?:@[\w.-]+\/)?[\w.-]+)\/(.+)$/.exec(path);
+  const root = vendor ? VENDOR.includes(vendor[1]) && packageFolder(vendor[1]) : PAGE;
+  const rest = vendor ? vendor[2] : path === "/" ? "index.html" : path.slice(1);
+  const type = TYPES[extname(rest)];
+  if (!root || !type || rest.split("/").some((part) => !part || part.startsWith("."))) return null;
+  const file = join(root, rest);
+  if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) return null;
+  const text = type.startsWith("text/");
+  return { status: 200, type, body: text ? readFileSync(file, "utf8") : readFileSync(file) };
+}
+
+/** What the demo shows where the factory has no job: a note, and an empty map of requirements. */
+const DEMO_FILE = "# A demo job\n\nThis job is made up, to show the dashboard's themes.\n";
+function demoRequirements() {
+  try {
+    return requirementsMap();
+  } catch {
+    return { commit: null, proof: null, layers: [], documents: [], groups: [], items: [], sources: [] };
+  }
+}
+
 /** Answers a GET as { status, type, body }. */
 export function respond(path) {
   const json = (value) => ({ status: 200, type: "application/json", body: JSON.stringify(value) });
   const missing = { status: 404, type: "text/plain", body: "Not found" };
-  if (PAGE[path]) {
-    const [file, type] = PAGE[path];
-    return { status: 200, type, body: readFileSync(join(HERE, file), "utf8") };
-  }
+  const file = pageFile(path);
+  if (file) return file;
   if (path === "/api/factory") {
-    const { name, labels, requireReady } = config();
-    return json({ name, labels, requireReady, testEnvironment: hasEnvironment() });
+    const { name, labels, requireReady, dashboard } = config();
+    return json({ name, labels, requireReady, dashboard, testEnvironment: hasEnvironment() });
+  }
+  if (DEMO) {
+    if (path === "/api/jobs") return json(demoJobs());
+    if (path === "/api/texts") return json([]);
+    if (path === "/api/requirements") return json(demoRequirements());
+    if (/^\/api\/jobs\/\d+\/files$/.test(path)) return json([{ path: "demo.md", verdict: null }]);
+    if (/^\/api\/jobs\/\d+\/files\/demo\.md$/.test(path)) {
+      return { status: 200, type: "text/plain", body: DEMO_FILE };
+    }
   }
   if (path === "/api/jobs") return json(allJobs().map((job) => summary(job)));
   if (path === "/api/texts") return json(allTexts().map(textSummary));
@@ -221,6 +266,7 @@ export function respond(path) {
 /** Keeps the developer's words for the job, replacing an answer that was not passed on yet. */
 export function answer(issue, words) {
   const plain = (status, body) => ({ status, type: "text/plain", body });
+  if (DEMO) return plain(409, "This is the demo: answers are not kept.");
   if (!words.trim()) return plain(400, "Write an answer first.");
   if (words.length > LONGEST_ANSWER) return plain(400, "The answer is too long.");
   try {
@@ -274,7 +320,7 @@ function serve() {
       return { status: 500, type: "text/plain", body: "The dashboard failed. See its output." };
     });
     response.writeHead(status, {
-      "Content-Type": `${type}; charset=utf-8`,
+      "Content-Type": type.startsWith("text/") || type.endsWith("json") ? `${type}; charset=utf-8` : type,
       "Cache-Control": "no-store",
       "Content-Security-Policy": "default-src 'self'; img-src data:; frame-ancestors 'none'",
       "X-Content-Type-Options": "nosniff",
@@ -290,7 +336,8 @@ function serve() {
     process.exit(2);
   });
   server.listen(PORT, "127.0.0.1", () => {
-    console.log(`Factory dashboard: http://${HOSTS[0]}`);
+    console.log(`Factory dashboard${DEMO ? " (demo)" : ""}: http://${HOSTS[0]}`);
+    if (DEMO) return;
     readPulls();
     setInterval(readPulls, PULLS_MS);
   });

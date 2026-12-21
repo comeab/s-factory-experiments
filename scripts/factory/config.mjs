@@ -14,6 +14,9 @@ import { pathToFileURL } from "node:url";
  */
 export const DEFAULTS = {
   name: "Software factory",
+  // How the dashboard looks until a developer chooses otherwise in its header: a theme of
+  // dashboard/themes.js, and whether the crew's faces show.
+  dashboard: { theme: "classic", faces: false },
   labels: {
     factory: "factory",
     ready: "ready-for-development",
@@ -80,6 +83,7 @@ export function configure(own = {}) {
     ...DEFAULTS,
     ...own,
     labels: { ...DEFAULTS.labels, ...own.labels },
+    dashboard: { ...DEFAULTS.dashboard, ...own.dashboard },
     tests: { ...DEFAULTS.tests, ...own.tests },
     proof: { ...DEFAULTS.proof, ...own.proof },
     surfaces: { ...DEFAULTS.surfaces, ...own.surfaces },

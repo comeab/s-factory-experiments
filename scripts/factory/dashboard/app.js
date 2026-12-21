@@ -1,19 +1,24 @@
 // The dashboard's page: the board at #board, a job at #<issue>, one of its files at #<issue>/<path>.
+import { faceFor } from "./crew.js";
 import { chip, el, link, markdown, TONES, words } from "./dom.js";
+import {
+  ASKING,
+  FINISHED,
+  isRunning,
+  lastMove,
+  NEXT,
+  STATIONS,
+  stationOf,
+  thousands,
+} from "./line.js";
+import { applyLook, bindLook, crewStrip, currentLook, faceNode } from "./look.js";
 import { bindRequirements, requirementsLink, requirementsPage } from "./requirements.js";
 import { asks, bindTexts, textsLink, textsPage } from "./texts.js";
 
 const POLL_MS = 3000;
-const STATIONS = [
-  ...["intake", "plan", "build", "gate", "review", "verify", "hand-over"],
-  ...["merged", "test"],
-];
-/** The station a job waits to enter, when that is not for the factory to do. */
-const NEXT = { "handed-over": "merged", merged: "test" };
-const ASKING = ["needs-info", "needs-human"];
-const FINISHED = ["delivered", "dropped"];
 
 const view = document.querySelector("#view");
+const sceneHost = document.querySelector("#scene");
 const count = document.querySelector("#count");
 const title = document.querySelector("#title");
 
@@ -146,9 +151,6 @@ function status(job) {
     `In ${stage}${round > 0 ? `, round ${round} of ${roundLimit}` : ""}. Last: ${why ?? "started"}.`,
   ];
 }
-
-const thousands = (count) =>
-  count < 1_000_000 ? `${Math.round(count / 1000)}k` : `${(count / 1_000_000).toFixed(1)}M`;
 
 /** The job's risk and tokens and, when it is in someone's hands, for how long. */
 function facts(job) {
@@ -299,17 +301,8 @@ const COLUMNS = [
 /** How many finished jobs show before the rest fold away. */
 const RECENT = 5;
 
-/** The station a job stands at: where it works, or the last one it reached. */
-const stationOf = (job) =>
-  ASKING.includes(job.stage)
-    ? (job.history.findLast(({ stage }) => STATIONS.includes(stage))?.stage ?? "intake")
-    : job.stage;
-
 const columnOf = (job) =>
   COLUMNS.find(({ stages }) => stages.includes(stationOf(job))) ?? COLUMNS[0];
-
-const isRunning = (job) =>
-  (STATIONS.includes(job.stage) && !NEXT[job.stage]) || job.stage === "analysis";
 
 /** The card's flag: whose move it is, in one tone. */
 function flag(job) {
@@ -346,9 +339,19 @@ function where(job) {
   );
 }
 
+/** The page's look: its theme and whether the crew's faces show. */
+let look = currentLook();
+
+/** The face of whoever has the job now, when faces show. */
+function cardFace(job) {
+  const face = look.faces ? faceFor(job) : null;
+  return face ? faceNode(face.id, face.mood, look) : null;
+}
+
 function card(job) {
   const [tone, says] = flag(job);
   const since = duration(Date.now() - Date.parse(job.history.at(-1).at));
+  const face = cardFace(job);
   return el(
     "li",
     {},
@@ -365,7 +368,7 @@ function card(job) {
       el(
         "p",
         { className: "flag" },
-        el("span", { className: "dot", ariaHidden: "true" }),
+        face ?? el("span", { className: "dot", ariaHidden: "true" }),
         `${says} · ${since}`,
       ),
       where(job),
@@ -389,8 +392,6 @@ function card(job) {
     ),
   );
 }
-
-const lastMove = (job) => Date.parse(job.history.at(-1).at);
 
 /** Jobs that wait on someone come first, then the longest waiting. */
 const order = (a, b) =>
@@ -464,7 +465,33 @@ function board(jobs, texts, requirements, factory) {
     groups.map(([, group]) => (group.length > 0 ? full : empty)).join(" ");
   lanes.style.setProperty("--lanes", widths("minmax(13rem, 1fr)", "minmax(7rem, 0.4fr)"));
   lanes.style.setProperty("--phone-lanes", widths("80vw", "7rem"));
-  return [hint, lanes, descriptions, requirementsLink(requirements)].filter(Boolean);
+  const crew = look.faces ? crewStrip(jobs, look) : null;
+  return [hint, crew, lanes, descriptions, requirementsLink(requirements)].filter(Boolean);
+}
+
+/** Under a theme's floor: the jobs that wait on the developer, as cards to answer them on. */
+function tray(jobs, texts, requirements, scene) {
+  const yours = jobs
+    .filter(
+      (job) =>
+        ASKING.includes(job.stage) ||
+        job.stage === "handed-over" ||
+        (job.stage === "merged" && job.served),
+    )
+    .toSorted(order);
+  const { title, calm } = scene.tray;
+  return [
+    el(
+      "section",
+      { className: "tray", ariaLabel: title },
+      el("h2", {}, title, " ", el("span", { className: "count" }, String(yours.length))),
+      yours.length > 0
+        ? el("ol", { className: "cards" }, yours.map(card))
+        : el("p", { className: "none" }, calm),
+    ),
+    textsLink(texts),
+    requirementsLink(requirements),
+  ].filter(Boolean);
 }
 
 // ---- A job's page ------------------------------------------------------------------------------
@@ -557,16 +584,26 @@ async function render() {
   const onTexts = location.hash === "#texts";
   const [, onRequirements, item] =
     /^#(requirements)(?:\/(.+))?$/.exec(decodeURI(location.hash)) ?? [];
+  look = currentLook(factory.dashboard);
+  const scene = await applyLook(look);
+  const onBoard = !job && !onTexts && !onRequirements;
+  const floor = onBoard ? scene : null;
   const nodes = job
     ? await jobPage(job, path)
     : onTexts
       ? textsPage(texts)
       : onRequirements
         ? requirementsPage(requirements, item)
-        : board(jobs, texts, requirements, factory);
+        : floor
+          ? tray(jobs, texts, requirements, floor)
+          : board(jobs, texts, requirements, factory);
 
   // A slower answer for a page already left is dropped.
   if (turn !== turns) return;
+
+  // The floor keeps its own elements from one answer to the next, so what moves on it glides.
+  sceneHost.hidden = !floor;
+  if (floor) floor.update(sceneHost, { jobs, now: Date.now(), look });
 
   const next = el("main", {}, nodes);
   // Times move and files grow, but a page that says the same keeps its selection and its focus.
@@ -597,6 +634,7 @@ async function refresh() {
   }
 }
 
+bindLook(redraw);
 bindTexts(redraw);
 bindRequirements(redraw);
 addEventListener("hashchange", () => {

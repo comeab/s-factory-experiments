@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light" data-density="compact">
+<html lang="en" data-theme="light" data-density="compact" data-look="classic">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
@@ -7,12 +7,19 @@
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/faces.css" />
   </head>
   <body>
     <header>
       <h1><a id="title" href="#board">Software factory</a></h1>
       <p id="count" role="status"></p>
+      <form class="look" aria-label="Look">
+        <label>Theme <select id="theme-choice"></select></label>
+        <label><input type="checkbox" id="faces-choice" /> Faces</label>
+      </form>
     </header>
+    <p id="look-notice" role="alert" hidden></p>
+    <div id="scene" hidden></div>
     <main id="view"></main>
     <script type="module" src="/app.js"></script>
   </body>

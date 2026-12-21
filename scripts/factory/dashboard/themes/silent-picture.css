@@ -1,0 +1,348 @@
+/* The silent picture: black and white with a little hand tinting, film grain and flicker, and the
+   intertitles of the era. It restyles the whole page through the names of tokens.css, and paints the
+   floor of scenes/floor.css. */
+@import url("/scenes/floor.css");
+
+@font-face {
+  font-family: "Limelight";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/vendor/@fontsource/limelight/files/limelight-latin-400-normal.woff2") format("woff2");
+}
+
+:root[data-look="silent-picture"] {
+  color-scheme: dark;
+  --font-title: "Limelight", Georgia, serif;
+  --font-sans: Georgia, "Times New Roman", serif;
+  --neutral-0: #ece6d6;
+  --neutral-100: #2a2825;
+  --neutral-200: #3a3733;
+  --neutral-300: #6f6b63;
+  --neutral-700: #2a2825;
+  --brand-50: #2a2825;
+  --brand-500: #d9d3c4;
+  --accent-300: #d9d3c4;
+
+  --surface-page: #141312;
+  --surface-sunken: #1f1d1a;
+  --surface-brand: #0b0a09;
+  --text-primary: #ece6d6;
+  --text-secondary: #d9d3c4;
+  --text-muted: #b3ac9e;
+  --text-on-brand: #ece6d6;
+  --text-link: #f0d79a;
+  --border-subtle: #3a3733;
+  --border-default: #9c968a;
+  --border-strong: #d9d3c4;
+  --border-brand-accent: #d9d3c4;
+  --action-primary-bg: #ece6d6;
+  --action-primary-bg-hover: #ffffff;
+  --action-primary-fg: #141312;
+  --action-secondary-bg: transparent;
+  --action-secondary-bg-hover: #2a2825;
+  --action-secondary-border: #9c968a;
+  --action-secondary-fg: #ece6d6;
+  --action-ghost-bg-hover: #2a2825;
+  --status-neutral-bg: #2a2825;
+  --status-neutral-fg: #d9d3c4;
+  --status-info-bg: #1e2328;
+  --status-info-border: #9fb3c8;
+  --status-info-fg: #c9d6e3;
+  --status-success-bg: #1f261f;
+  --status-success-fg: #b9d3b0;
+  --status-warning-bg: #33291a;
+  --status-warning-border: #d4a64a;
+  --status-warning-fg: #f0d79a;
+  --status-danger-bg: #331c1a;
+  --status-danger-fg: #f0a8a0;
+  --focus-shadow: 0 0 0 2px #141312, 0 0 0 4px #f0d79a;
+  --text-heading-md: 400 1.375rem / 1.875rem var(--font-title);
+
+  --floor-bg: #24221f;
+  --floor-panel: #0b0a09;
+  --floor-panel-fg: #ece6d6;
+  --belt-a: #3a3733;
+  --belt-b: #24221f;
+  --belt-edge: #0b0a09;
+}
+
+/* The picture's frame: a vignette, and grain that dances. Neither takes a click. */
+:root[data-look="silent-picture"] body::before,
+:root[data-look="silent-picture"] body::after {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  content: "";
+  pointer-events: none;
+}
+:root[data-look="silent-picture"] body::before {
+  background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.55) 100%);
+}
+:root[data-look="silent-picture"] body::after {
+  inset: -50%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.09;
+  animation: grain 0.6s steps(4) infinite;
+}
+@keyframes grain {
+  25% {
+    transform: translate(-3%, 2%);
+  }
+  50% {
+    transform: translate(2%, -4%);
+  }
+  75% {
+    transform: translate(-1%, 3%);
+  }
+}
+:root[data-look="silent-picture"] #scene {
+  animation: flicker 4s steps(1) infinite;
+}
+@keyframes flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  31% {
+    opacity: 0.93;
+  }
+  33% {
+    opacity: 1;
+  }
+  71% {
+    opacity: 0.96;
+  }
+}
+
+:root[data-look="silent-picture"] header {
+  border-bottom: 3px double #d9d3c4;
+}
+:root[data-look="silent-picture"] h1,
+:root[data-look="silent-picture"] main h2 {
+  font-family: var(--font-title);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+:root[data-look="silent-picture"] .card {
+  border-color: #3a3733;
+  box-shadow: none;
+}
+
+/* The intertitle: a black card with a double frame and the era's type. */
+[data-look="silent-picture"] .intertitle {
+  position: relative;
+  margin: 0 auto;
+  width: min(100%, 52rem);
+  padding: var(--space-3) var(--space-5);
+  border: 2px solid #d9d3c4;
+  outline: 1px solid #d9d3c4;
+  outline-offset: -8px;
+  background: #0b0a09;
+  text-align: center;
+}
+[data-look="silent-picture"] .intertitle::before,
+[data-look="silent-picture"] .intertitle::after {
+  position: absolute;
+  top: 50%;
+  color: #d9d3c4;
+  font-size: 1.5rem;
+  content: "❦";
+  transform: translateY(-50%);
+}
+[data-look="silent-picture"] .intertitle::before {
+  left: var(--space-2);
+  transform: translateY(-50%) scaleX(-1);
+}
+[data-look="silent-picture"] .intertitle::after {
+  right: var(--space-2);
+}
+[data-look="silent-picture"] .intertitle p {
+  color: #ece6d6;
+  font: 400 1.5rem / 2rem var(--font-title);
+  letter-spacing: 0.02em;
+}
+
+[data-look="silent-picture"] .shift .figure {
+  border: 1px solid #6f6b63;
+}
+[data-look="silent-picture"] .shift dd {
+  font-family: var(--font-title);
+  font-weight: 400;
+}
+[data-look="silent-picture"] .shift .figure.alarm {
+  border-color: #d4a64a;
+  color: #f0d79a;
+}
+
+/* The floor: soot, with the scratches of an old print. */
+[data-look="silent-picture"] .floor {
+  background:
+    linear-gradient(90deg, transparent 22%, rgb(255 255 255 / 0.05) 22.1%, transparent 22.3%),
+    linear-gradient(90deg, transparent 67%, rgb(255 255 255 / 0.04) 67.1%, transparent 67.2%),
+    linear-gradient(transparent calc(100% - 8px), #0b0a09 calc(100% - 8px));
+}
+[data-look="silent-picture"] .station .sign {
+  color: #ece6d6;
+  font: 400 0.875rem / 1 var(--font-title);
+  letter-spacing: 0.04em;
+}
+[data-look="silent-picture"] .art .marquee {
+  font-family: var(--font-title);
+}
+[data-look="silent-picture"] .worker svg {
+  filter: grayscale(1) contrast(1.1);
+}
+[data-look="silent-picture"] .lamp-alarm .sign {
+  color: #f0d79a;
+}
+
+/* Gears turn while their stop works; the rest stand still. */
+[data-look="silent-picture"] .gear {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+[data-look="silent-picture"] .busy .gear.cw {
+  animation: turn 9s linear infinite;
+}
+[data-look="silent-picture"] .busy .gear.ccw {
+  animation: turn 6s linear infinite reverse;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+[data-look="silent-picture"] .wrench {
+  transform-origin: 86px 118px;
+}
+[data-look="silent-picture"] .busy .wrench {
+  animation: tighten 0.9s ease-in-out infinite;
+}
+@keyframes tighten {
+  50% {
+    transform: rotate(-22deg);
+  }
+}
+[data-look="silent-picture"] .station:not(.busy) .steam {
+  display: none;
+}
+[data-look="silent-picture"] .busy .steam {
+  animation: steam 1.8s ease-out infinite;
+}
+@keyframes steam {
+  to {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+}
+[data-look="silent-picture"] .balance {
+  transform-origin: 80px 44px;
+}
+[data-look="silent-picture"] .busy .balance {
+  animation: weigh 2.6s ease-in-out infinite;
+}
+@keyframes weigh {
+  25% {
+    transform: rotate(6deg);
+  }
+  75% {
+    transform: rotate(-6deg);
+  }
+}
+[data-look="silent-picture"] .lamp-wait .bulb {
+  animation: bulbs 0.8s steps(2, jump-none) infinite;
+}
+@keyframes bulbs {
+  50% {
+    fill: #6f6b63;
+  }
+}
+
+/* Caught in the works: a great gear turns over the stop, and the worker turns with it. */
+[data-look="silent-picture"] .maw path:first-child {
+  stroke: #ece6d6;
+  stroke-width: 3;
+}
+[data-look="silent-picture"] .maw .gear {
+  animation: turn 14s linear infinite;
+}
+[data-look="silent-picture"] .caught .worker {
+  animation: tumble 5s linear infinite;
+}
+@keyframes tumble {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+[data-look="silent-picture"] .return span,
+[data-look="silent-picture"] .pallet span,
+[data-look="silent-picture"] .scrap-bin span,
+[data-look="silent-picture"] .more-shipped {
+  color: #d9d3c4;
+  font-family: var(--font-title);
+}
+[data-look="silent-picture"] .pallet {
+  border: 1px solid #d4a64a;
+  background: radial-gradient(ellipse at center, rgb(240 215 154 / 0.22), transparent 70%);
+}
+[data-look="silent-picture"] .scrap-bin {
+  border: 1px dashed #9c968a;
+  background: repeating-linear-gradient(-30deg, #2a2825 0 6px, #1f1d1a 6px 12px);
+}
+
+/* Each job a great hexagonal nut. */
+[data-look="silent-picture"] .crate .box {
+  background: linear-gradient(160deg, #f2eee3, #a9a397);
+  color: #1b1a18;
+  clip-path: polygon(22% 0, 78% 0, 100% 50%, 78% 100%, 22% 100%, 0 50%);
+}
+[data-look="silent-picture"] .crate .stamp {
+  border: 1px solid #ece6d6;
+  background: #0b0a09;
+  color: #ece6d6;
+  font-family: var(--font-title);
+}
+[data-look="silent-picture"] .crate .bubble {
+  border: 1px solid #ece6d6;
+  background: #0b0a09;
+  color: #f0d79a;
+  font-family: var(--font-title);
+}
+[data-look="silent-picture"] .crate.stage-handed-over .box {
+  filter: drop-shadow(0 0 4px #9fb3c8);
+}
+[data-look="silent-picture"] .crate .tip {
+  border: 1px solid #d9d3c4;
+  background: #0b0a09;
+  color: #ece6d6;
+}
+[data-look="silent-picture"] .crate a:focus-visible {
+  outline: 2px solid #f0d79a;
+  outline-offset: 3px;
+}
+
+/* The piano roll: punched paper, read left to right. */
+[data-look="silent-picture"] .ticker {
+  border-block: 4px dotted #6f6b63;
+  background: #d9d3c4;
+  color: #1b1a18;
+  font: italic 400 0.9375rem / 1.5rem var(--font-sans);
+}
+[data-look="silent-picture"] .ticker h2 {
+  font-family: var(--font-title);
+  font-weight: 400;
+}
+
+[data-look="silent-picture"] .tray h2 {
+  font-family: var(--font-title);
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="silent-picture"] body::after,
+  :root[data-look="silent-picture"] #scene {
+    animation: none;
+  }
+}
