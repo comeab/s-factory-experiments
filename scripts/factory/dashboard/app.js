@@ -1,6 +1,6 @@
 // The dashboard's page: the board at #board, a job at #<issue>, one of its files at #<issue>/<path>.
 import { faceFor } from "./crew.js";
-import { chip, el, link, markdown, TONES, words } from "./dom.js";
+import { chip, el, inlineNodes, link, markdown, TONES, words } from "./dom.js";
 import {
   ASKING,
   FINISHED,
@@ -12,6 +12,9 @@ import {
   thousands,
 } from "./line.js";
 import { applyLook, bindLook, crewStrip, currentLook, faceNode } from "./look.js";
+import { bindNotifications, markTab, notifyChanges } from "./notify.js";
+import { numbersLink, numbersPage, stageList } from "./numbers.js";
+import { choose, chooseRecommended, chosen, offersChoices, questionsIn } from "./questions.js";
 import { bindRequirements, requirementsLink, requirementsPage } from "./requirements.js";
 import { asks, bindTexts, textsLink, textsPage } from "./texts.js";
 
@@ -117,6 +120,9 @@ function status(job) {
         ? "It conflicts with main. An open factory run sends it back to the builder; otherwise the next one does. "
         : "The factory is done. Someone other than the author reviews and merges. ",
       link(job.url, "Open the pull request"),
+      ", or ",
+      el("a", { href: `#${job.issue}/brief` }, "read its brief"),
+      ".",
     ];
   if (stage === "needs-info")
     return ["Intake asked on ", link(job.issueUrl, "the issue"), ". Answer here or there."];
@@ -136,6 +142,9 @@ function status(job) {
       "Merged. Once its deployment to the test environment succeeds, an open factory run tests it by itself. ",
       link(job.url, "Open the pull request"),
     ];
+  }
+  if (stage === "paused") {
+    return [`Paused before ${job.again}. Resume it to go on; it takes no slot meanwhile.`];
   }
   if (stage === "test") return [`In test: ${why}.`];
   if (stage === "analysis") return [`Done: ${why}. Last, an agent looks back at how the job went.`];
@@ -286,6 +295,167 @@ function answerForm(job) {
   return form;
 }
 
+// ---- Questions ---------------------------------------------------------------------------------
+
+/** Sets the answer to one question in the job's draft, and keeps the focus on what was pressed. */
+async function pick(job, draft, focus) {
+  drafts.set(job.issue, draft);
+  await redraw();
+  document.getElementById(focus)?.focus();
+}
+
+/** The agent's questions, with the answers each offers as buttons that write the reply. */
+function choices(job, questions) {
+  const draft = drafts.get(job.issue) ?? "";
+  const recommended = questions.some(({ options }) => options.some((one) => one.recommended));
+  const all = el("button", { type: "button", className: "quiet", id: `recommended-${job.issue}` }, "Use every recommendation");
+  all.addEventListener("click", () => pick(job, chooseRecommended(draft, questions), all.id));
+  return [
+    el(
+      "ol",
+      { className: "choices" },
+      questions.map(({ number, text, options }) =>
+        el(
+          "li",
+          { value: number },
+          el("p", {}, inlineNodes(text)),
+          options.length > 0
+            ? el(
+                "div",
+                { className: "options", role: "group", ariaLabel: `Answers to question ${number}` },
+                options.map((option, index) => {
+                  const id = `choice-${job.issue}-${number}-${index}`;
+                  const button = el(
+                    "button",
+                    { type: "button", className: "quiet option", id },
+                    inlineNodes(option.text),
+                    option.recommended ? el("span", { className: "tag" }, "recommended") : null,
+                  );
+                  button.setAttribute("aria-pressed", String(chosen(draft, number) === option.text));
+                  button.addEventListener("click", () =>
+                    pick(job, choose(drafts.get(job.issue) ?? "", number, option.text), id),
+                  );
+                  return button;
+                }),
+              )
+            : null,
+        ),
+      ),
+    ),
+    recommended ? all : null,
+  ];
+}
+
+/** The issue's own text, and the file the question is in, folded under it. */
+function context(job) {
+  if (!job.context) return null;
+  return el(
+    "details",
+    { className: "context" },
+    el("summary", {}, "The issue, and where this was asked"),
+    job.context.issue ? markdown(job.context.issue) : null,
+    el(
+      "p",
+      {},
+      el("a", { href: `#${job.issue}/${job.context.file}` }, `Read all of ${job.context.file}`),
+    ),
+  );
+}
+
+/** What the job asks the developer: as choices while it takes an answer, else as written. */
+function questionBlock(job) {
+  if (!job.question) return null;
+  const questions = questionsIn(job.question);
+  const answering = ASKS[job.stage] && (drafts.has(job.issue) || !job.answer);
+  return el(
+    "div",
+    { className: "question" },
+    answering && offersChoices(questions) ? choices(job, questions) : markdown(job.question),
+    context(job),
+  );
+}
+
+// ---- Pause, resume, run again, drop ------------------------------------------------------------
+
+const AGAIN = {
+  plan: "Plan again",
+  build: "Build again",
+  gate: "Run the gate again",
+  review: "Review again",
+  verify: "Verify again",
+  test: "Test again",
+};
+
+/** A button's words for what the developer may ask of the job. */
+const controlWords = (job, asked) =>
+  ({
+    pause: "Pause",
+    resume: `Resume ${job.again ?? ""}`.trim(),
+    retry: AGAIN[job.again] ?? "Run again",
+    drop: "Drop",
+  })[asked];
+
+/** When what was asked happens. */
+function whenDone(job) {
+  if (job.request === "pause") return "It stops before its next step.";
+  if (job.request === "drop" && !ASKING.includes(job.stage) && job.stage !== "paused") {
+    return "It stops when its current step ends.";
+  }
+  return "An open factory run does it within seconds; otherwise the next /factory run does.";
+}
+
+async function ask(job, asked) {
+  const key = `control-${job.issue}`;
+  try {
+    const response = await fetch(`/api/jobs/${job.issue}/control`, { method: "POST", body: asked });
+    refusals.set(key, response.ok ? "" : await response.text());
+  } catch {
+    refusals.set(key, "Not saved: the dashboard does not answer.");
+  }
+  return redraw();
+}
+
+/**
+ * The developer's hold on the job. On a card only what unblocks it shows; the job's page has them all.
+ * `all` is false on a card.
+ */
+function controls(job, all = true) {
+  const refusal = refusals.get(`control-${job.issue}`);
+  const alert = refusal ? el("p", { role: "alert" }, refusal) : null;
+  if (job.request) {
+    const cancel = el("button", { type: "button", className: "quiet" }, "Cancel");
+    cancel.addEventListener("click", () => ask(job, "cancel"));
+    return el(
+      "div",
+      { className: "controls asked" },
+      el("p", {}, `You asked: ${controlWords(job, job.request).toLowerCase()}. ${whenDone(job)} `),
+      cancel,
+      alert,
+    );
+  }
+  const shown = (job.controls ?? []).filter((asked) => all || ["resume", "retry"].includes(asked));
+  if (shown.length === 0) return alert;
+  return el(
+    "div",
+    { className: "controls" },
+    shown.map((asked) => {
+      const button = el(
+        "button",
+        { type: "button", className: asked === "drop" ? "quiet danger" : "quiet" },
+        controlWords(job, asked),
+      );
+      button.addEventListener("click", () => {
+        const sure =
+          asked !== "drop" ||
+          confirm(`Drop #${job.issue}? Its branch and worktree stay, and nothing more is done.`);
+        if (sure) ask(job, asked);
+      });
+      return button;
+    }),
+    alert,
+  );
+}
+
 // ---- The board ---------------------------------------------------------------------------------
 
 /** The board's columns, each with the stages it holds. A job that asks stays where it stopped. */
@@ -317,6 +487,7 @@ function flag(job) {
   }
   if (job.stage === "delivered") return ["good", "Delivered"];
   if (job.stage === "dropped") return ["idle", "Dropped"];
+  if (job.stage === "paused") return ["idle", "Paused"];
   if (job.stage === "analysis") return ["work", "Looking back"];
   return ["work", "Working"];
 }
@@ -380,8 +551,9 @@ function card(job) {
           ? `Last: ${job.why ?? "started"}.`
           : status(job),
       ),
-      job.question ? el("div", { className: "question" }, markdown(job.question)) : null,
+      questionBlock(job),
       answerForm(job),
+      controls(job, false),
       job.tokens
         ? el(
             "p",
@@ -466,7 +638,9 @@ function board(jobs, texts, requirements, factory) {
   lanes.style.setProperty("--lanes", widths("minmax(13rem, 1fr)", "minmax(7rem, 0.4fr)"));
   lanes.style.setProperty("--phone-lanes", widths("80vw", "7rem"));
   const crew = look.faces ? crewStrip(jobs, look) : null;
-  return [hint, crew, lanes, descriptions, requirementsLink(requirements)].filter(Boolean);
+  return [hint, crew, lanes, descriptions, requirementsLink(requirements), numbersLink()].filter(
+    Boolean,
+  );
 }
 
 /** Under a theme's floor: the jobs that wait on the developer, as cards to answer them on. */
@@ -491,6 +665,7 @@ function tray(jobs, texts, requirements, scene) {
     ),
     textsLink(texts),
     requirementsLink(requirements),
+    numbersLink(),
   ].filter(Boolean);
 }
 
@@ -503,12 +678,36 @@ const nameOf = (path) =>
     .replace(/\.md$/, "")
     .replace(/^review-/, "review: ");
 
+/** Stages in which the review brief is what the developer opens a job for. */
+const BRIEF_FIRST = ["needs-human", "handed-over", "merged", "test", "analysis", "delivered"];
+
+/** The brief, with a button that copies it, to paste into the pull request or a message. */
+function briefView(text) {
+  const copy = el("button", { type: "button", className: "quiet", id: "copy-brief" }, "Copy as Markdown");
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = "Copied";
+    } catch {
+      copy.textContent = "The browser refused to copy";
+    }
+  });
+  return [el("div", { className: "brief-tools" }, copy), markdown(text)];
+}
+
 async function jobPage(job, wanted) {
-  const files = await (await fetch(`/api/jobs/${job.issue}/files`)).json();
+  const listed = await (await fetch(`/api/jobs/${job.issue}/files`)).json();
+  const briefed = job.round > 0;
+  const files = briefed ? [{ path: "brief", verdict: null }, ...listed] : listed;
   const open =
     files.find((file) => file.path === wanted) ??
+    (briefed && BRIEF_FIRST.includes(job.stage) ? files[0] : null) ??
     files.findLast((file) => file.path.endsWith(".md"));
-  const text = await (await fetch(`/api/jobs/${job.issue}/files/${encodeURI(open.path)}`)).text();
+  const address =
+    open.path === "brief"
+      ? `/api/jobs/${job.issue}/brief`
+      : `/api/jobs/${job.issue}/files/${encodeURI(open.path)}`;
+  const text = await (await fetch(address)).text();
   const folders = Map.groupBy(files, ({ path }) =>
     path.includes("/") ? path.split("/")[0] : "job",
   );
@@ -528,7 +727,10 @@ async function jobPage(job, wanted) {
       ),
       line(job),
       el("p", { className: "status" }, status(job)),
+      questionBlock(job),
       answerForm(job),
+      controls(job),
+      stageList(job),
     ),
     el(
       "div",
@@ -552,10 +754,12 @@ async function jobPage(job, wanted) {
       el(
         "div",
         { className: "file" },
-        !open.path.endsWith(".md")
-          ? // biome-ignore lint/suspicious/noControlCharactersInRegex: a log's colour codes
-            el("pre", { tabIndex: 0 }, text.replace(/\u001b\[[0-9;]*m/g, ""))
-          : markdown(text),
+        open.path === "brief"
+          ? briefView(text)
+          : !open.path.endsWith(".md")
+            ? // biome-ignore lint/suspicious/noControlCharactersInRegex: a log's colour codes
+              el("pre", { tabIndex: 0 }, text.replace(/\u001b\[[0-9;]*m/g, ""))
+            : markdown(text),
       ),
     ),
   ];
@@ -582,15 +786,18 @@ async function render() {
   const [, issue, path] = /^#(\d+)(?:\/(.+))?$/.exec(decodeURI(location.hash)) ?? [];
   const job = jobs.find((one) => one.issue === Number(issue));
   const onTexts = location.hash === "#texts";
+  const onNumbers = location.hash === "#numbers";
   const [, onRequirements, item] =
     /^#(requirements)(?:\/(.+))?$/.exec(decodeURI(location.hash)) ?? [];
   look = currentLook(factory.dashboard);
   const scene = await applyLook(look);
-  const onBoard = !job && !onTexts && !onRequirements;
+  const onBoard = !job && !onTexts && !onRequirements && !onNumbers;
   const floor = onBoard ? scene : null;
   const nodes = job
     ? await jobPage(job, path)
-    : onTexts
+    : onNumbers
+      ? numbersPage(await (await fetch("/api/numbers")).json())
+      : onTexts
       ? textsPage(texts)
       : onRequirements
         ? requirementsPage(requirements, item)
@@ -600,6 +807,8 @@ async function render() {
 
   // A slower answer for a page already left is dropped.
   if (turn !== turns) return;
+  notifyChanges(jobs);
+  markTab(factory.name, jobs);
 
   // The floor keeps its own elements from one answer to the next, so what moves on it glides.
   sceneHost.hidden = !floor;
@@ -613,14 +822,13 @@ async function render() {
   const focused = active?.id ? `#${active.id}` : href && `a[href="${CSS.escape(href)}"]`;
   const caret = active?.tagName === "TEXTAREA" && [active.selectionStart, active.selectionEnd];
   shown = next.innerHTML;
-  document.body.classList.toggle("wide", !job && !onTexts && !item);
+  document.body.classList.toggle("wide", !job && !onTexts && !item && !onNumbers);
   view.replaceChildren(...next.childNodes);
   const again = focused && view.querySelector(focused);
   again?.focus({ preventScroll: true });
   if (caret) again?.setSelectionRange(...caret);
   count.textContent = `${asking} to answer, ${running} running, ${toReview} to review${toTest > 0 ? `, ${toTest} to test` : ""}${unsettled > 0 ? `, ${unsettled} issue texts need a person` : ""}`;
   title.textContent = factory.name;
-  document.title = asking > 0 ? `(${asking}) ${factory.name}` : factory.name;
 }
 
 async function refresh() {
@@ -635,6 +843,7 @@ async function refresh() {
 }
 
 bindLook(redraw);
+bindNotifications(document.querySelector("#notify-choice"));
 bindTexts(redraw);
 bindRequirements(redraw);
 addEventListener("hashchange", () => {

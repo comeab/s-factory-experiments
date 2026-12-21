@@ -62,6 +62,7 @@ Questions, known bugs met again, and what was not tried, with the reason.
 ## For the developer
 
 For BLOCKED only: what they need to do or to answer, in numbered steps, and what you will test then.
+A step that is a choice lists its answers as [`job.md`](job.md) asks.
 ```
 
 `COUNT` and `CAUSED` are for `BUGS` only. `BLOCKED` is for a criterion you cannot try without a person: finish the rest

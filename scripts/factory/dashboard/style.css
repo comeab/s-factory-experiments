@@ -85,13 +85,57 @@ section + section {
 }
 
 /* A job: where it stands on the line. */
-.question {
+.card .question {
   max-height: 20rem;
   overflow-y: auto;
+}
+.question {
+  max-width: 64rem;
   margin-top: var(--space-05);
   padding: var(--space-15) var(--space-2);
   border-radius: var(--radius-md);
   background: var(--surface-sunken);
+}
+/* An agent's questions, with the answers it offers. */
+.choices {
+  display: grid;
+  gap: var(--space-15);
+  margin: 0;
+  padding-left: var(--space-25, 1.5rem);
+}
+.choices p {
+  margin: 0 0 var(--space-05);
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-05);
+}
+button.option {
+  min-height: auto;
+  padding: var(--space-05) var(--space-1);
+  text-align: left;
+  font: var(--text-body);
+}
+button.option[aria-pressed="true"] {
+  border-color: var(--action-primary-bg);
+  background: var(--action-primary-bg);
+  color: var(--action-primary-fg);
+}
+button.option .tag {
+  margin-left: var(--space-05);
+  font: var(--text-caption);
+  opacity: 0.8;
+}
+.question > button {
+  margin-top: var(--space-15);
+}
+.context {
+  margin-top: var(--space-15);
+}
+.context summary {
+  cursor: pointer;
+  font: var(--text-label);
 }
 .line {
   display: grid;
@@ -211,7 +255,32 @@ section > .line {
   flex-wrap: wrap;
   gap: var(--space-1);
 }
-.answer [role="alert"] {
+.answer [role="alert"],
+.controls [role="alert"] {
+  color: var(--status-danger-fg);
+}
+
+/* Pause, resume, run again, drop. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-15);
+}
+.controls p {
+  margin: 0;
+}
+.controls [role="alert"] {
+  flex-basis: 100%;
+}
+.controls.asked {
+  padding: var(--space-1) var(--space-15);
+  border-radius: var(--radius-md);
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
+}
+button.quiet.danger {
   color: var(--status-danger-fg);
 }
 button {
@@ -940,5 +1009,249 @@ section > .meta + .stats {
   padding: var(--space-1) var(--space-3);
   background: var(--status-warning-bg);
   color: var(--status-warning-fg);
+  font: var(--text-label);
+}
+
+/* Notifications, beside the look. */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+button.notify {
+  min-height: auto;
+  padding: var(--space-05) var(--space-15);
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+}
+button.notify:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+button.notify[aria-pressed="true"]::before {
+  content: "● ";
+  color: #7ee2a8;
+}
+button.notify:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+/* The review brief. */
+.brief-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-1);
+}
+
+/* The numbers: one hue for every mark, a lighter step of it for tracks, text in the text inks. */
+:root {
+  --chart-series: #257de0;
+  --chart-track: color-mix(in srgb, var(--chart-series) 18%, var(--surface-page));
+}
+/* The looks with a dark page take the step of the same blue that is chosen for dark surfaces. */
+:root[data-look="arcade"],
+:root[data-look="mission-control"],
+:root[data-look="silent-picture"] {
+  --chart-series: #338ced;
+}
+.numbers h3 {
+  margin-top: var(--space-3);
+}
+.numbers .meta {
+  max-width: 64rem;
+  color: var(--text-secondary);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-15);
+  margin: var(--space-2) 0;
+}
+.tile {
+  padding: var(--space-15) var(--space-2);
+  border: var(--border-width-hairline) solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+.tile dt {
+  color: var(--text-secondary);
+  font: var(--text-label);
+}
+.tile dd {
+  margin: var(--space-05) 0 0;
+  font: var(--text-heading-lg, var(--text-heading-md));
+  font-variant-numeric: tabular-nums;
+}
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.chart {
+  margin: 0;
+}
+.chart figcaption {
+  margin-bottom: var(--space-15);
+  font: var(--text-label);
+}
+.columns {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1);
+  height: 12rem;
+  padding-top: var(--space-25);
+  border-bottom: 1px solid var(--border-default);
+}
+/* A week: its bar grows up from the baseline, its value (when shown) sits just above the bar. */
+.columns .week {
+  position: relative;
+  outline-offset: 2px;
+}
+.columns .bar {
+  position: absolute;
+  bottom: 0;
+  left: 15%;
+  right: 15%;
+  height: var(--size);
+  min-height: 1px;
+  border-radius: 4px 4px 0 0;
+  background: var(--chart-series);
+}
+.columns .value {
+  position: absolute;
+  bottom: calc(var(--size) + var(--space-05));
+  left: 0;
+  right: 0;
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.columns .tick {
+  position: absolute;
+  top: calc(100% + var(--space-05));
+  left: 0;
+  right: 0;
+  color: var(--text-secondary);
+  font: var(--text-caption);
+  text-align: center;
+  white-space: nowrap;
+}
+/* "This week" is wider than a narrow column: it ends at the chart's edge rather than past it. */
+.columns .week:last-child .tick {
+  left: auto;
+}
+/* A narrow chart names every other week, and the last. */
+.chart:has(.columns) {
+  container-type: inline-size;
+}
+@container (max-width: 30rem) {
+  .columns .week:nth-child(even):not(:last-child) .tick,
+  .columns .week:nth-last-child(2) .tick {
+    visibility: hidden;
+  }
+}
+.chart:has(.columns) {
+  padding-bottom: var(--space-25);
+}
+.columns .week:hover .bar,
+.columns .week:focus-visible .bar,
+.bars li:hover .bar,
+.bars li:focus-visible .bar,
+.meters li:hover .bar,
+.meters li:focus-visible .bar {
+  filter: brightness(1.15);
+}
+.bars,
+.meters {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bars li,
+.meters li {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-15);
+}
+.meters li {
+  grid-template-columns: minmax(10rem, 18rem) minmax(6rem, 1fr) minmax(10rem, auto);
+}
+.bars .track {
+  height: 14px;
+}
+.bars .bar {
+  height: 100%;
+  width: var(--size);
+  min-width: 1px;
+  border-radius: 0 4px 4px 0;
+  background: var(--chart-series);
+}
+.meters .track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--chart-track);
+}
+.meters .bar {
+  height: 100%;
+  width: var(--size);
+  border-radius: 4px;
+  background: var(--chart-series);
+}
+.bars .value,
+.meters .value {
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+.meters .name,
+.bars .name {
+  font: var(--text-body);
+}
+@media (max-width: 40rem) {
+  .meters li {
+    grid-template-columns: 1fr auto;
+  }
+  .meters .track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+.table-view {
+  margin-top: var(--space-2);
+}
+.table-view summary,
+.stage-numbers summary {
+  cursor: pointer;
+  font: var(--text-label);
+}
+.stage-numbers {
+  max-width: 48rem;
+  margin-top: var(--space-2);
+}
+.stage-numbers .meters {
+  margin-top: var(--space-1);
+}
+.chart-tip {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  z-index: 10;
+  display: grid;
+  padding: var(--space-05) var(--space-1);
+  border: var(--border-width-hairline) solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-page);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  color: var(--text-primary);
+  font: var(--text-caption);
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 6px));
+}
+.chart-tip strong {
   font: var(--text-label);
 }

@@ -29,8 +29,10 @@ on <http://127.0.0.1:4700> shows every job as a card on a board, takes the devel
 the product's requirements. Each developer picks its look in the header: the classic board, or the same jobs
 moving across a themed floor (an **assembly line**, a **silent picture**, a **restaurant kitchen**, **mission
 control**, a **pit lane**, a **retro arcade**, a **metro map**, a **post office** or a **medieval guild**),
-with or without the faces of the crew. `FACTORY_DEMO=1 node scripts/factory/dashboard.mjs` shows them with made-up
-jobs.
+with or without the faces of the crew. It notifies the developer when a job needs them, offers an agent's
+questions as choices, opens each pull request on a review brief, pauses, resumes, reruns and drops jobs,
+and charts the time and tokens of the line week by week. `FACTORY_DEMO=1 node scripts/factory/dashboard.mjs`
+shows them with made-up jobs.
 
 Beside the line:
 

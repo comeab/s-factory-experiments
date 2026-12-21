@@ -57,4 +57,4 @@ technical one, and every criterion is proved by a task.
 
 Answer `BLOCKED` when the work needs a business answer that neither the sources nor a decision give, or
 a durable choice that needs an architecture decision record. Say which, under `## Blocked`, with the text of the decision
-issue to open.
+issue to open, and the choices you see as [`job.md`](job.md) asks.

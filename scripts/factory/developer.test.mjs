@@ -1,0 +1,235 @@
+// What the dashboard does for the developer beyond the board: questions as choices, notifications,
+// the review brief, and the numbers of the line.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { brief } from "./brief.mjs";
+import { iconFor, needsYou, newsBetween } from "./dashboard/notify.js";
+import { choose, chooseRecommended, chosen, offersChoices, questionsIn } from "./dashboard/questions.js";
+import { byStage, trends, weekOf } from "./numbers.mjs";
+
+const QUESTIONS = `1. Should a partial refund show as its own line,
+   or change the order's total?
+   - **Recommended:** its own line: the total stays what was paid.
+   - a new total
+2. Which date format?
+   - ISO 8601
+   - the shop's locale (recommended)
+3. Anything else we should know?`;
+
+test("an agent's questions are read with the answers each offers, and the one it recommends", () => {
+  const questions = questionsIn(QUESTIONS);
+  assert.deepEqual(
+    questions.map(({ number, text }) => [number, text]),
+    [
+      [1, "Should a partial refund show as its own line, or change the order's total?"],
+      [2, "Which date format?"],
+      [3, "Anything else we should know?"],
+    ],
+  );
+  assert.deepEqual(questions[0].options, [
+    { text: "its own line: the total stays what was paid.", recommended: true },
+    { text: "a new total", recommended: false },
+  ]);
+  assert.equal(questions[1].options[1].recommended, true);
+  assert.equal(offersChoices(questions), true);
+  assert.equal(offersChoices(questionsIn("1. Which date?\n2. Which size?")), false);
+  assert.deepEqual(questionsIn(null), []);
+});
+
+test("a choice writes its question's line of the answer, and keeps what the developer typed", () => {
+  const questions = questionsIn(QUESTIONS);
+  let draft = chooseRecommended("", questions);
+  assert.equal(draft, "1. its own line: the total stays what was paid.\n2. the shop's locale");
+  draft = choose(`${draft}\n\nShip it before the sale.`, 2, "ISO 8601");
+  draft = choose(draft, 3, "No.");
+  assert.equal(
+    draft,
+    "1. its own line: the total stays what was paid.\n2. ISO 8601\n3. No.\n\nShip it before the sale.",
+  );
+  assert.equal(chosen(draft, 2), "ISO 8601");
+  assert.equal(chosen(draft, 4), null);
+  // What the developer chose already is kept when every recommendation is taken.
+  assert.equal(chosen(chooseRecommended(draft, questions), 2), "ISO 8601");
+  assert.equal(choose("Some words", 1, "Yes"), "1. Yes\nSome words");
+});
+
+const shown = (issue, stage, more = {}) => ({ issue, title: `Job ${issue}`, stage, comments: [], bugs: [], ...more });
+
+test("the developer hears of what needs them and what is ready, not of every move", () => {
+  const before = [
+    shown(1, "intake"),
+    shown(2, "verify"),
+    shown(3, "handed-over"),
+    shown(4, "test"),
+    shown(5, "review"),
+  ];
+  const after = [
+    shown(1, "needs-info"),
+    shown(2, "handed-over"),
+    shown(3, "handed-over", { conflicts: true, comments: [{}, {}] }),
+    shown(4, "delivered", { bugs: [{ issue: 9 }] }),
+    shown(5, "verify"),
+    shown(6, "needs-human", { why: "the builder is blocked" }),
+    shown(7, "intake"),
+  ];
+  assert.deepEqual(
+    newsBetween(before, after).map(({ tag, title }) => [tag, title]),
+    [
+      ["1-asks", "#1 has a question for you"],
+      ["2-ready", "#2: its pull request is ready"],
+      ["3-conflicts", "#3 conflicts with main"],
+      ["3-comments", "#3: 2 new review comments"],
+      ["4-bugs", "Testing #4 filed 1 bug"],
+      ["4-delivered", "#4 is delivered"],
+      ["6-stopped", "#6 is stopped and needs you"],
+    ],
+  );
+  assert.equal(newsBetween(after, after).length, 0, "nothing changed, nothing to say");
+  assert.deepEqual(
+    after.filter(needsYou).map(({ issue }) => issue),
+    [1, 3, 6],
+  );
+});
+
+test("the tab's icon counts what waits on the developer", () => {
+  const svg = (count) => decodeURIComponent(iconFor(count).replace("data:image/svg+xml,", ""));
+  assert.doesNotMatch(svg(0), /<text/);
+  assert.match(svg(3), />3<\/text>/);
+  assert.match(svg(250), />99<\/text>/);
+});
+
+const FOLDER = {
+  "intake.md": "INTAKE: READY\nRISK: high\n\n## Why\n\nIt moves money.\n\nMore detail.\n",
+  "plan.md": "PLAN: READY\n\n## Limits\n\n- One currency.\n",
+  "round-1/checks.md": "GATE: PASS\nCOMMIT: a\n",
+  "round-1/review-code.md": "VERDICT: CHANGES\n\n## Findings\n\n1. `a.ts:3` — rounds down.\n",
+  "round-1/review-security.md": "VERDICT: PASS\n\n## Notes\n\nThe key stays on the server.\n",
+  "round-2/build.md": "BUILD: READY\n\n## Done\n\n- Rounds half up now.\n",
+  "round-2/checks.md":
+    "GATE: PASS\nCOMMIT: b\n\n## Requirements this change touches\n\n- PAY-002: proven.\n",
+  "round-2/review-code.md": "VERDICT: PASS\n",
+  "round-2/review-security.md": "VERDICT: PASS\n",
+  "round-2/handover.md":
+    "HANDOVER: READY\n\n## Criteria\n\n| Criterion | Evidence | Verified |\n| --- | --- | --- |\n| AC-01 | `a.test.ts:9` | yes |\n\n## For the developer\n\nStart at `a.ts:3`.\n",
+};
+
+test("the review brief gathers what the agents found, round by round, for whoever merges", () => {
+  const job = {
+    issue: 7,
+    title: "Pay by card",
+    url: "https://example.test/pull/9",
+    branch: "feat/7-card",
+    risk: "high",
+    round: 2,
+    roundLimit: 3,
+    reviewers: { code: "opus", security: "opus" },
+    worktree: "/trees/7",
+  };
+  const text = brief(job, (file) => FOLDER[file] ?? null, {
+    files: [{ path: "a.ts", added: 3, removed: 1 }, { path: "logo.png", added: null, removed: null }],
+    checks: [["test", "npm test"]],
+    here: true,
+  });
+  const order = [
+    "# #7 Pay by card",
+    "[its diff](https://example.test/pull/9/files)",
+    "## Where to look first\n\nStart at `a.ts:3`.",
+    "## The criteria, as verified in round 2",
+    "## Why this risk\n\nIt moves money.\n\n## How",
+    "Reviews: code asked for changes, security passed.",
+    "**What code found:**\n\n1. `a.ts:3` — rounds down.",
+    "**What round 2 did about it:**\n\n- Rounds half up now.",
+    "**From the security review:**\n\nThe key stays on the server.",
+    "**Gaps the plan left, which the pull request states:**\n\n- One currency.",
+    "## Requirements this change touches\n\n- PAY-002: proven.",
+    "| `logo.png` | binary | binary |",
+    "| **2 files** | **3** | **1** |",
+    "cd /trees/7   # the branch is checked out here\nnpm test   # test",
+  ];
+  let from = 0;
+  for (const part of order) {
+    const at = text.indexOf(part, from);
+    assert.ok(at >= 0, `missing, or out of order: ${part}`);
+    from = at;
+  }
+  assert.doesNotMatch(text, /More detail/, "only the first paragraph of why");
+
+  const early = brief({ ...job, round: 1, url: null }, (file) => FOLDER[file] ?? null);
+  assert.match(early, /The verifier has not said yet/);
+  assert.match(early, /## The criteria\n\nNot verified yet\./);
+  assert.match(early, /git fetch origin feat\/7-card && git switch feat\/7-card/);
+});
+
+// ---- The numbers of the line -------------------------------------------------------------------
+
+const walk = (day, steps) => steps.map(([stage, time]) => ({ stage, at: `2026-12-${day}T${time}:00.000Z` }));
+
+// Started in the week of 14 December, straight through to its pull request in 100 minutes.
+const QUICK = {
+  history: walk(15, [["intake", "10:00"], ["plan", "10:10"], ["build", "10:30"], ["gate", "11:00"], ["review", "11:10"], ["verify", "11:30"], ["handed-over", "11:40"]]),
+  tokens: [
+    { agent: "intake", written: 1000 },
+    { agent: "planner", written: 2000 },
+    { agent: "builder", written: 10_000 },
+    { agent: "reviewer-code", written: 3000 },
+  ],
+  rounds: [{ gate: "PASS", reviews: { code: "PASS" } }],
+};
+
+// Started in the week of 7 December, asked the developer for an hour, took two rounds, then delivered.
+const SLOW = {
+  history: [
+    ...walk("08", [["intake", "09:00"], ["needs-info", "09:05"], ["intake", "10:05"], ["plan", "10:15"], ["build", "10:30"], ["gate", "10:50"], ["review", "11:00"]]),
+    ...walk("08", [["build", "11:20"], ["gate", "11:40"], ["review", "11:50"], ["verify", "12:00"], ["handed-over", "12:10"]]),
+    ...walk(15, [["delivered", "09:00"]]),
+  ],
+  tokens: [{ agent: "builder", written: 20_000 }],
+  rounds: [
+    { gate: "PASS", reviews: { code: "CHANGES", security: "PASS" } },
+    { gate: "FAIL", reviews: { code: "PASS", security: "PASS" } },
+  ],
+};
+
+// Too old for the last eight weeks.
+const OLD = { history: [{ stage: "intake", at: "2026-09-01T09:00:00.000Z" }], tokens: [{ agent: "intake", written: 99_999 }], rounds: [] };
+
+const NOW = Date.parse("2026-12-16T12:00:00.000Z");
+
+test("a week starts on Monday, in UTC", () => {
+  assert.equal(weekOf("2026-12-16T12:00:00.000Z"), "2026-12-14");
+  assert.equal(weekOf("2026-12-20T23:59:59.000Z"), "2026-12-14");
+  assert.equal(weekOf("2026-12-21T00:00:00.000Z"), "2026-12-21");
+});
+
+test("a job's stages add up every visit, and its agents' tokens, but not the waits", () => {
+  assert.deepEqual(byStage(SLOW, NOW).slice(0, 4), [
+    { stage: "intake", minutes: 15, tokens: 0 },
+    { stage: "plan", minutes: 15, tokens: 0 },
+    { stage: "build", minutes: 40, tokens: 20_000 },
+    { stage: "gate", minutes: 20, tokens: 0 },
+  ]);
+  assert.deepEqual(
+    byStage(QUICK, NOW).find(({ stage }) => stage === "review"),
+    { stage: "review", minutes: 20, tokens: 3000 },
+  );
+});
+
+test("the trends count each week, the time to a pull request without waits, and where the line struggles", () => {
+  const { overall, weeks, stages, struggles } = trends([QUICK, SLOW, OLD], NOW);
+  assert.equal(weeks.length, 8);
+  assert.equal(weeks[0].start, "2026-10-26");
+  assert.deepEqual(weeks.at(-2), { start: "2026-12-07", started: 1, pullRequests: 1, delivered: 0, tokens: 20_000, minutesToPullRequest: 130 });
+  assert.deepEqual(weeks.at(-1), { start: "2026-12-14", started: 1, pullRequests: 1, delivered: 1, tokens: 16_000, minutesToPullRequest: 100 });
+  assert.deepEqual(overall, { pullRequests: 2, minutesToPullRequest: 115, tokensPerJob: 18_000 });
+  assert.deepEqual(stages.find(({ stage }) => stage === "build"), { stage: "build", tokens: 30_000, minutes: 35 });
+  assert.deepEqual(struggles, {
+    jobs: 2,
+    neededYou: 1,
+    gate: { failed: 1, runs: 3 },
+    reviews: [
+      { lens: "code", changes: 1, total: 3 },
+      { lens: "security", changes: 0, total: 2 },
+    ],
+    rounds: 1.5,
+  });
+});

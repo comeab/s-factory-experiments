@@ -22,6 +22,9 @@ export const FACTORY = join(REPO, ".factory");
 const JOBS = join(FACTORY, "jobs");
 // What the developer answered on the dashboard, until `job next` passes it on.
 export const ANSWER = "answer.md";
+// What the developer asked of the job on the dashboard (pause, resume, retry, drop), until `job next`
+// or `job show` carries it out.
+export const REQUEST = "request.json";
 
 export function run(command, args, { cwd = REPO, input } = {}) {
   const result = spawnSync(command, args, {

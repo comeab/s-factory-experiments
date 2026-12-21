@@ -30,7 +30,7 @@ export const chip = (verdict) =>
 
 // ---- Markdown ----------------------------------------------------------------------------------
 
-const inlineNodes = (text) =>
+export const inlineNodes = (text) =>
   inline(text).map(({ type, text: body, href }) => {
     if (type === "link") return link(href, body);
     return type === "text" ? body : el(type, {}, body);

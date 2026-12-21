@@ -1,25 +1,37 @@
 #!/usr/bin/env node
 // The factory's dashboard: its jobs, live, and the developer's answers to those that wait. An answer is
-// a file in the job's folder; `job next` passes it on, so nothing here moves a job. From GitHub it only
+// a file in the job's folder, and so is a request to pause, resume, run again or drop a job; `job next`
+// carries them out, so nothing here moves a job. From GitHub it only
 // reads the pull requests that wait for their review.
 //
 //   node scripts/factory/dashboard.mjs        http://127.0.0.1:4700, or FACTORY_PORT
 //   FACTORY_DEMO=1 node scripts/factory/dashboard.mjs   made-up jobs, to see the themes
 //
 // It answers this machine only, as a job's folder quotes the issue and the code.
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { brief, hasBrief } from "./brief.mjs";
 import { config } from "./config.mjs";
 import { hasEnvironment } from "./deployed.mjs";
-import { demoJobs } from "./demo.mjs";
-import { total } from "./numbers.mjs";
-import { ASKING, header, Refused, section } from "./pipeline.mjs";
+import { demoFolder, demoHistory, demoJobs } from "./demo.mjs";
+import { byStage, total, trends } from "./numbers.mjs";
+import { ASKING, controlsFor, header, Refused, section, stoppedIn } from "./pipeline.mjs";
 import { pullIn, question as pullQuestion, unsent } from "./pull.mjs";
 import { requirementsMap } from "./requirements.mjs";
-import { ANSWER, allJobs, loadJob, main, REPO, readerOf, writeWhole } from "./state.mjs";
+import {
+  ANSWER,
+  allJobs,
+  loadJob,
+  main,
+  REPO,
+  REQUEST,
+  readerOf,
+  retire,
+  writeWhole,
+} from "./state.mjs";
 import { allTexts, textSummary } from "./texts.mjs";
 
 const PORT = Number(process.env.FACTORY_PORT) || 4700;
@@ -51,17 +63,29 @@ const verdictOf = (text) => {
   return VERDICTS.map((key) => fields[key]).find(Boolean) ?? null;
 };
 
-/** What a waiting job needs a person to read, in the words of the agent that stopped it. */
-function question(job, read) {
-  if (job.stage === "needs-info") return section(read("intake.md") ?? "", "Questions");
-  if (job.stage !== "needs-human") return null;
-  if (job.merge) return section(read("test.md") ?? "", "For the developer");
+/** Where the agent that stopped a job asks the developer: [file, section], most recent first. */
+function askedWhere(job) {
+  if (job.stage === "needs-info") return [["intake.md", "Questions"]];
+  if (job.stage !== "needs-human") return [];
+  if (job.merge) return [["test.md", "For the developer"]];
   const round = `round-${job.round}`;
-  return (
-    section(read(`${round}/handover.md`) ?? "", "For the developer") ??
-    section(read(`${round}/build.md`) ?? "", "Blocked") ??
-    section(read("plan.md") ?? "", "Blocked")
-  );
+  return [
+    [`${round}/handover.md`, "For the developer"],
+    [`${round}/build.md`, "Blocked"],
+    ["plan.md", "Blocked"],
+  ];
+}
+
+/**
+ * What a waiting job needs a person to read, in the words of the agent that stopped it, the file it
+ * is in, and the issue's own text to answer it by.
+ */
+function question(job, read) {
+  for (const [file, heading] of askedWhere(job)) {
+    const text = section(read(file) ?? "", heading);
+    if (text) return { text, file, issue: section(read("issue.md") ?? "", "Body") };
+  }
+  return null;
 }
 
 /** What GitHub says of each pull request, by its address. */
@@ -136,15 +160,23 @@ export function summary(job, pull = pulls.get(job.url)) {
   const why = closed ? "its pull request was closed without a merge" : job.why;
   const history = merged ? [...job.history, { stage, round, at: pull.mergedAt }] : job.history;
   const merge = stage === "merged" ? (job.merge ?? pull?.merge) : null;
+  const waiting = question(job, read);
   return {
     ...{ issue, title, issueUrl, stage, round, roundLimit, why, url, risk, branch, history },
     bugs,
     conflicts: asked?.conflicts ?? false,
     comments: stage === "handed-over" ? unsent(job, read, asked?.comments ?? []) : [],
     test: verdictOf(read("test.md")),
-    question: question(job, read),
+    question: waiting?.text ?? null,
+    context: waiting ? { file: waiting.file, issue: waiting.issue } : null,
     answer: ASKING.has(stage) ? read(ANSWER) : null,
+    // What the developer may ask of it, what they asked that waits to be carried out, and the stage
+    // a paused job goes back to or a stopped one runs again.
+    controls: stage === job.stage ? controlsFor(job) : [],
+    request: requested(read),
+    again: job.resume ?? stoppedIn(job),
     tokens: job.tokens?.length > 0 ? total(job.tokens) : null,
+    stages: byStage(job),
     // A merge the test environment runs, which the next run tests.
     served: job.served ?? (merge && environment.has.includes(merge) ? environment.commit : null),
     rounds,
@@ -190,6 +222,65 @@ export function filesOf(job) {
         ? verdictOf(readFileSync(join(job.folder, path), "utf8"))
         : null,
     }));
+}
+
+/** The files a job's branch changes, as [{ path, added, removed }], or null when Git cannot say. */
+function changedFiles(job) {
+  const here = !job.merge && existsSync(job.worktree);
+  if (!job.merge && !here) return null;
+  try {
+    const range = job.merge ? [`${job.merge}^`, job.merge] : ["origin/main...HEAD"];
+    const text = execFileSync("git", ["diff", "--numstat", "--no-renames", ...range], {
+      cwd: here ? job.worktree : REPO,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return text
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [added, removed, path] = line.split("\t");
+        const count = (value) => (value === "-" ? null : Number(value));
+        return { path, added: count(added), removed: count(removed) };
+      });
+  } catch {
+    return null;
+  }
+}
+
+/** The checks the gate runs for these files, or none when the config cannot say. */
+function checksOf(files) {
+  try {
+    return files ? config().checks(files.map(({ path }) => path)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A job's review brief, as Markdown, or null before anything was built. */
+export function briefOf(job) {
+  if (!hasBrief(job)) return null;
+  const files = changedFiles(job);
+  const tokens = job.tokens?.length > 0 ? total(job.tokens) : null;
+  const here = !job.merge && existsSync(job.worktree);
+  return brief(job, readerOf(job), { files, checks: checksOf(files), here, tokens });
+}
+
+/** A demo job's brief, from the files the demo makes up for it. */
+function demoBrief(issue) {
+  const job = demoJobs().find((one) => one.issue === Number(issue));
+  const folder = demoFolder(Number(issue));
+  if (!job || !folder) return null;
+  const reviewers = Object.fromEntries(
+    Object.keys(job.rounds.at(-1)?.reviews ?? {}).map((name) => [name, null]),
+  );
+  return brief({ ...job, reviewers, worktree: `.factory/worktrees/${issue}` }, folder.read, {
+    files: folder.files,
+    checks: checksOf(folder.files),
+    here: true,
+    tokens: job.tokens,
+  });
 }
 
 /** The folder of an installed package, looked for as Node does: in node_modules up the tree. */
@@ -241,6 +332,12 @@ export function respond(path) {
     if (path === "/api/jobs") return json(demoJobs());
     if (path === "/api/texts") return json([]);
     if (path === "/api/requirements") return json(demoRequirements());
+    if (path === "/api/numbers") return json({ demo: true, ...trends(demoHistory()) });
+    const asked = /^\/api\/jobs\/(\d+)\/brief$/.exec(path);
+    if (asked) {
+      const text = demoBrief(asked[1]);
+      return text ? { status: 200, type: "text/plain", body: text } : missing;
+    }
     if (/^\/api\/jobs\/\d+\/files$/.test(path)) return json([{ path: "demo.md", verdict: null }]);
     if (/^\/api\/jobs\/\d+\/files\/demo\.md$/.test(path)) {
       return { status: 200, type: "text/plain", body: DEMO_FILE };
@@ -249,7 +346,21 @@ export function respond(path) {
   if (path === "/api/jobs") return json(allJobs().map((job) => summary(job)));
   if (path === "/api/texts") return json(allTexts().map(textSummary));
   if (path === "/api/requirements") return json(requirementsMap());
+  if (path === "/api/numbers") {
+    const jobs = allJobs().map((job) => ({ ...job, rounds: summary(job).rounds }));
+    return json({ demo: false, ...trends(jobs) });
+  }
 
+  const wanted = /^\/api\/jobs\/(\d+)\/brief$/.exec(path);
+  if (wanted) {
+    try {
+      const text = briefOf(loadJob(wanted[1]));
+      return text ? { status: 200, type: "text/plain", body: text } : missing;
+    } catch (error) {
+      if (error instanceof Refused) return missing;
+      throw error;
+    }
+  }
   const match = /^\/api\/jobs\/(\d+)\/files(?:\/(.+))?$/.exec(path);
   if (!match) return missing;
   try {
@@ -263,6 +374,39 @@ export function respond(path) {
       : missing;
   } catch (error) {
     if (error instanceof Refused) return missing;
+    throw error;
+  }
+}
+
+/** The request that waits for `job next`, or null. */
+function requested(read) {
+  try {
+    return JSON.parse(read(REQUEST) ?? "null")?.action ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keeps what the developer asks of a job: pause, resume, retry or drop, or `cancel` for a request
+ * not carried out yet. Only what the job allows now is kept.
+ */
+export function control(issue, asked) {
+  const plain = (status, body) => ({ status, type: "text/plain", body });
+  if (DEMO) return plain(409, "This is the demo: nothing is kept.");
+  try {
+    const job = loadJob(issue);
+    if (asked === "cancel") {
+      retire(job, REQUEST);
+      return plain(200, "Cancelled");
+    }
+    if (!controlsFor(job).includes(asked)) {
+      return plain(409, `The job is ${job.stage} now, and cannot be asked to ${asked}.`);
+    }
+    writeWhole(join(job.folder, REQUEST), `${JSON.stringify({ action: asked, at: new Date().toISOString() })}\n`);
+    return plain(200, "Saved");
+  } catch (error) {
+    if (error instanceof Refused) return plain(404, "Not found");
     throw error;
   }
 }
@@ -311,10 +455,10 @@ async function handle(request) {
   if (!allowed(request)) return { status: 403, type: "text/plain", body: "Forbidden" };
   const path = decodeURI(new URL(request.url, "http://localhost").pathname);
   if (request.method === "GET") return respond(path);
-  const issue = /^\/api\/jobs\/(\d+)\/answer$/.exec(path)?.[1];
-  return issue
-    ? answer(issue, await textOf(request))
-    : { status: 404, type: "text/plain", body: "Not found" };
+  const [, issue, kind] = /^\/api\/jobs\/(\d+)\/(answer|control)$/.exec(path) ?? [];
+  if (kind === "answer") return answer(issue, await textOf(request));
+  if (kind === "control") return control(issue, (await textOf(request)).trim());
+  return { status: 404, type: "text/plain", body: "Not found" };
 }
 
 function serve() {

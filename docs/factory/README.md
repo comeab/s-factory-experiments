@@ -96,6 +96,31 @@ and log of its folder. The answer is kept in the job's folder: an open run takes
 within seconds, and otherwise the next run does. The page answers this machine alone. A run starts it;
 so does `node scripts/factory/dashboard.mjs`.
 
+What it does for the developer beyond the board:
+
+- **It tells them.** The tab's title and icon count the jobs that wait on them. With "Notify me" in the
+  header, the browser says when a job asks or stops, a pull request is ready, conflicts or has comments, a
+  test found bugs, or a change is delivered: only while the page is in the background, and a click opens
+  the job.
+- **Questions come as choices.** An agent that asks offers the answers it sees, the one it recommends
+  first (see [`agents/job.md`](agents/job.md)). Each is a button that writes its line of the answer, and
+  "Use every recommendation" writes them all, to edit before sending. Beside the question are the file it
+  was asked in and the issue's text.
+- **A brief for each pull request.** From the first build, the job's page opens on a review brief: where to
+  look first, the criteria as verified, why the risk, what each round found and what the next did about
+  it, the reviewers' notes, the requirements touched, the changed files, and the commands to try it. It
+  reads well pasted into the pull request.
+- **The developer steers.** A running job can be paused, and resumed later; a job that stopped after its
+  last round can be run again from the stage it stopped in, the files that stage wrote set aside; any job
+  but a finished one can be dropped. The dashboard only writes the request, as `request.json` in the job's
+  folder, and it can be cancelled until it is carried out: `job next` and `job show` carry it out, a pause
+  or a drop of a running job once its agents finish, and `job queue` and `job wait` list a job with a
+  request as one to move.
+- **The numbers.** "See the numbers" shows the last eight weeks: pull requests and tokens by week, the
+  median working time to a pull request, where the tokens and the time go by stage, and how often the
+  gate failed, each review sent the work back and a job needed the developer. A job's page has its own
+  time and tokens by stage. Waits for a person or the test environment are not working time.
+
 The header chooses the dashboard's look, for this browser:
 
 - **Classic board**: the columns above.
@@ -205,7 +230,7 @@ gate, do this for exit 0 and for exit 1. Between these, end the turn with one li
 moved. When a job stops or waits, run `job queue` again for the next one.
 
 While any job waits, keep one `job wait` running in the background. It returns when one
-can move on, as when the developer answered on the dashboard, a pull request conflicts, or a merged
+can move on, as when the developer answered, resumed, ran again or dropped a job on the dashboard, a pull request conflicts, or a merged
 change was deployed to the test environment: `job next <issue>` for each issue it prints, then start it again. When a test found bugs, `job queue` lists those the factory takes up as
 `new`: start them in the same run, and tell the developer which, and which wait for their label.
 

@@ -13,7 +13,7 @@ export const FINISHED = ["delivered", "dropped"];
 
 /** The station a job stands at: where it works, or the last one it reached. */
 export const stationOf = (job) =>
-  ASKING.includes(job.stage)
+  ASKING.includes(job.stage) || job.stage === "paused"
     ? (job.history.findLast(({ stage }) => STATIONS.includes(stage))?.stage ?? "intake")
     : job.stage;
 
@@ -94,7 +94,7 @@ export function lamps(jobs) {
     let state = "off";
     if (ASKING.includes(job.stage)) state = "alarm";
     else if (isRunning(job)) state = "work";
-    else if (NEXT[job.stage]) state = "wait";
+    else if (NEXT[job.stage] || job.stage === "paused") state = "wait";
     const stop = stopOf(job);
     if (rank[state] > rank[lamp[stop]]) lamp[stop] = state;
   }

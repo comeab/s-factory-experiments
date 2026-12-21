@@ -4,6 +4,8 @@
 //
 // A few jobs stand still, waiting on the developer or finished; the others move along the line every
 // few seconds and start again, so a theme's floor can be watched at work.
+import { byStage } from "./numbers.mjs";
+import { controlsFor, stoppedIn } from "./pipeline.mjs";
 
 const STEP_MS = 7000;
 const MINUTE = 60_000;
@@ -18,7 +20,7 @@ const pending = (more = {}) => round("PASS", { ...REVIEWERS, ...more });
 
 /** A job's fields, with what the board reads filled in. */
 function job(issue, title, fields) {
-  return {
+  const filled = {
     issue,
     title,
     issueUrl: `${ISSUES}/${issue}`,
@@ -35,12 +37,30 @@ function job(issue, title, fields) {
     comments: [],
     test: null,
     question: null,
+    context: null,
     answer: null,
     tokens: null,
     served: null,
     rounds: [],
+    request: null,
     ...fields,
   };
+  return {
+    controls: controlsFor(filled),
+    again: filled.resume ?? stoppedIn(filled),
+    stages: byStage({ history: filled.history, tokens: spread(filled) }),
+    ...filled,
+  };
+}
+
+/** How a demo job's tokens would split between its agents, by the stages it went through. */
+const SHARES = { intake: 0.05, planner: 0.1, builder: 0.45, "reviewer-code": 0.25, verifier: 0.07, tester: 0.08 };
+const AT = { intake: "intake", planner: "plan", builder: "build", "reviewer-code": "review", verifier: "verify", tester: "test" };
+function spread({ tokens: counted, history: moves }) {
+  if (!counted) return [];
+  const agents = Object.keys(SHARES).filter((agent) => moves.some(({ stage }) => stage === AT[agent]));
+  const whole = agents.reduce((sum, agent) => sum + SHARES[agent], 0);
+  return agents.map((agent) => ({ agent, written: Math.round((counted.written * SHARES[agent]) / whole) }));
 }
 
 /** A history that ended `ago` ms before now, one stage every `every` ms. */
@@ -146,8 +166,18 @@ export function demoJobs(now = Date.now()) {
       stage: "needs-info",
       why: "intake has questions",
       history: history([["intake"], ["needs-info", 0, "intake has questions"]], now, 42 * MINUTE),
-      question:
-        "1. Should a partial refund show as its own line, or change the order's total?\n2. Which date format: the shop's locale or ISO 8601?",
+      question: [
+        "1. Should a partial refund show as its own line, or change the order's total?",
+        "   - **Recommended:** its own line under the total: the total stays what the customer paid.",
+        "   - a new total: the order shows what it costs after the refund.",
+        "2. Which date format for the refund?",
+        "   - **Recommended:** the shop's locale, as every other date on the page.",
+        "   - ISO 8601, as in the CSV export.",
+      ].join("\n"),
+      context: {
+        file: "intake.md",
+        issue: "> As a support agent I want to see refunds on the order page,\n> so that I can answer a customer without opening the payment provider.\n>\n> AC-01: each refund shows with its amount and date.",
+      },
       tokens: tokens(9000),
     }),
     job(127, "Merge duplicate customer accounts", {
@@ -167,9 +197,31 @@ export function demoJobs(now = Date.now()) {
         round("PASS", { code: "PASS", architecture: "PASS", security: "CHANGES" }),
         round("PASS", { code: "PASS", architecture: "PASS", security: "PASS" }, "ESCALATE"),
       ],
-      question:
-        "AC-03 says merged accounts keep **both** order histories, but the payment provider allows one customer id per card. Keep the older id, or ask the provider to move the cards?",
+      question: [
+        "1. AC-03 says merged accounts keep **both** order histories, but the payment provider allows one customer id per card. Which id do the cards keep?",
+        "   - **Recommended:** the older account's id: no call to the provider, and its history stays first.",
+        "   - the newer account's id: the provider moves the cards, one call per card.",
+        "   - neither: stop, and open a decision issue for the product owner.",
+      ].join("\n"),
+      context: {
+        file: "round-3/handover.md",
+        issue: "> Merge two customer accounts that belong to the same person.\n>\n> AC-03: the merged account keeps both order histories.",
+      },
       tokens: tokens(182000),
+    }),
+    job(146, "Bulk-edit product prices", {
+      stage: "paused",
+      round: 1,
+      resume: "build",
+      risk: "medium",
+      why: "paused on the dashboard",
+      branch: "feat/146-bulk-prices",
+      history: history(
+        [["intake"], ["plan"], ["build", 1], ["paused", 1, "paused on the dashboard"]],
+        now,
+        18 * MINUTE,
+      ),
+      tokens: tokens(15000),
     }),
     job(120, "Coupon codes are case-insensitive", {
       stage: "handed-over",
@@ -234,4 +286,147 @@ export function demoJobs(now = Date.now()) {
       history: history([["intake"], ["plan"], ["dropped"]], now, 26 * 60 * MINUTE),
     }),
   ];
+}
+
+// ---- The files behind the demo's review briefs -------------------------------------------------
+
+const PASSED = (notes = "") => `VERDICT: PASS\n\n## Findings\n\nNone.\n\n## Notes\n\n${notes}\n`;
+
+/** The files the agents would have written, for the demo's jobs that show a brief. */
+const FOLDERS = {
+  120: {
+    "intake.md":
+      "INTAKE: READY\nRISK: low\n\n## Why\n\nOne lookup in `src/coupons.ts` changes; nothing else reads a code.\n",
+    "plan.md":
+      "PLAN: READY\n\n## Limits\n\n- Codes already stored keep their case: only the lookup changes.\n\n## Assumptions\n\n- Case is compared with the locale-independent `toUpperCase()`, as codes are ASCII.\n",
+    "round-1/checks.md":
+      "GATE: PASS\nCOMMIT: 3f9a1c2\nSURFACES: none\n\n| Check | Result | Seconds |\n| --- | --- | --- |\n| `npm run lint` | pass | 12 |\n| `npm test --workspace apps/api` | pass | 48 |\n\n## Requirements this change touches\n\n- COUP-004 (rewritten): a code matches whatever its case. Its 2 tests passed.\n",
+    "round-1/review-code.md": PASSED("`findCoupon` is also called by the admin search, which now matches any case too: intended, and covered by `coupons.test.ts:88`."),
+    "round-1/review-architecture.md": PASSED(""),
+    "round-1/handover.md":
+      "HANDOVER: READY\n\n## Criteria\n\n| Criterion | Evidence | Verified |\n| --- | --- | --- |\n| AC-01 `SPRING10` and `spring10` give the same discount | `coupons.test.ts:41` fails on main, passes here | yes |\n| AC-02 An unknown code still says so | `coupons.test.ts:57` | yes |\n\n## For the developer\n\nOne line changes the lookup, `src/coupons.ts:23`. Read the admin search note: it matches any case now too.\n",
+  },
+  127: {
+    "intake.md":
+      "INTAKE: READY\nRISK: high\n\n## Why\n\nMerging moves orders, addresses and payment methods between accounts, and cannot be undone by the customer.\n",
+    "plan.md":
+      "PLAN: READY\n\n## Limits\n\n- No merge in the admin's bulk tools: one pair of accounts at a time.\n\n## Assumptions\n\n- The account kept is the older one, unless the developer says otherwise.\n",
+    "round-1/checks.md": "GATE: PASS\nCOMMIT: 1aa0e4f\nSURFACES: security\n",
+    "round-1/review-code.md":
+      "VERDICT: CHANGES\n\n## Findings\n\n1. `src/accounts/merge.ts:61` — orders move before the transaction opens: a failure halfway leaves them split between the accounts. `npm test -- merge.partial` shows 3 orders left behind.\n",
+    "round-1/review-architecture.md": PASSED(""),
+    "round-1/review-security.md":
+      "VERDICT: CHANGES\n\n## Findings\n\n1. `src/routes/accounts.ts:140` — any signed-in user can merge two accounts by id, theirs or not. The route needs the support role.\n",
+    "round-2/build.md":
+      "BUILD: READY\n\n## Done\n\n- The merge runs in one transaction, `merge.ts:44-90`; `merge.partial` passes.\n- The route requires the support role, with a test for a customer refused.\n",
+    "round-2/checks.md": "GATE: PASS\nCOMMIT: 7c2d9b0\nSURFACES: security\n",
+    "round-2/review-code.md": PASSED(""),
+    "round-2/review-architecture.md": PASSED(""),
+    "round-2/review-security.md":
+      "VERDICT: CHANGES\n\n## Findings\n\n1. `src/accounts/merge.ts:102` — the audit entry names the account kept, not the one merged into it: nobody could tell afterwards which account disappeared.\n",
+    "round-3/build.md":
+      "BUILD: READY\n\n## Done\n\n- The audit entry names both accounts, `merge.ts:102`, with a test.\n",
+    "round-3/checks.md": "GATE: PASS\nCOMMIT: 9e41b7d\nSURFACES: security\n",
+    "round-3/review-code.md": PASSED(""),
+    "round-3/review-architecture.md": PASSED("`merge.ts` is 240 lines now; splitting the moves per kind would read better later."),
+    "round-3/review-security.md": PASSED("The support role is checked on the server; the page hides the button too."),
+    "round-3/handover.md":
+      "HANDOVER: ESCALATE\n\n## Criteria\n\n| Criterion | Evidence | Verified |\n| --- | --- | --- |\n| AC-01 Orders of both accounts show on the kept one | `merge.test.ts:30` | yes |\n| AC-02 Only support staff can merge | `accounts.routes.test.ts:212` | yes |\n| AC-03 Both order histories are kept | — | no: the payment provider allows one customer id per card |\n\n## For the developer\n\nAC-03 needs a decision, below. Everything else is verified; start with `merge.ts:44`, the transaction.\n",
+  },
+};
+
+const CHANGES = {
+  120: [
+    { path: "src/coupons.ts", added: 2, removed: 1 },
+    { path: "src/coupons.test.ts", added: 24, removed: 0 },
+    { path: "docs/specs/coupons.md", added: 3, removed: 2 },
+  ],
+  127: [
+    { path: "src/accounts/merge.ts", added: 240, removed: 0 },
+    { path: "src/routes/accounts.ts", added: 18, removed: 2 },
+    { path: "src/accounts/merge.test.ts", added: 186, removed: 0 },
+    { path: "src/routes/accounts.routes.test.ts", added: 41, removed: 0 },
+  ],
+};
+
+/** A demo job's files, as the brief reads them, and the files its branch changes, or null. */
+export const demoFolder = (issue) => {
+  const files = FOLDERS[issue];
+  return files ? { read: (file) => files[file] ?? null, files: CHANGES[issue] } : null;
+};
+
+// ---- Eight weeks of made-up jobs, for the numbers page -----------------------------------------
+
+/** The same numbers every time: a small generator with a fixed seed. */
+function seeded(seed) {
+  let state = seed;
+  return () => {
+    state = (state * 1_103_515_245 + 12_345) % 2 ** 31;
+    return state / 2 ** 31;
+  };
+}
+
+const LENSES = ["code", "architecture", "security", "interface"];
+
+/** Finished and running jobs over the last eight weeks, as the numbers read them. */
+export function demoHistory(now = Date.now()) {
+  const random = seeded(7);
+  const jobs = [];
+  for (let week = 7; week >= 0; week -= 1) {
+    const count = 3 + Math.floor(random() * 4) + (7 - week > 4 ? 1 : 0);
+    for (let n = 0; n < count; n += 1) {
+      let at = now - week * 7 * 24 * 60 * MINUTE - random() * 5 * 24 * 60 * MINUTE;
+      if (at > now - 6 * 60 * MINUTE) at = now - 6 * 60 * MINUTE;
+      const history = [];
+      const tokens = [];
+      const rounds = [];
+      const step = (stage, round, minutes) => {
+        history.push({ stage, round, at: new Date(at).toISOString() });
+        at += minutes * MINUTE;
+      };
+      const spend = (agent, round, written) => tokens.push({ agent, round, written });
+      step("intake", 0, 4 + random() * 6);
+      spend("intake", 0, 3000 + random() * 6000);
+      if (random() < 0.25) step("needs-info", 0, 60 + random() * 400);
+      step("plan", 0, 6 + random() * 10);
+      spend("planner", 0, 6000 + random() * 9000);
+      const lenses = LENSES.filter((lens, index) => index < 2 || random() < 0.35);
+      const total = random() < 0.55 ? 1 : random() < 0.7 ? 2 : 3;
+      for (let round = 1; round <= total; round += 1) {
+        step("build", round, 15 + random() * 30);
+        spend("builder", round, 14000 + random() * 26000);
+        const gate = round < total && random() < 0.3 ? "FAIL" : "PASS";
+        step("gate", round, 5 + random() * 10);
+        const reviews = {};
+        if (gate === "PASS") {
+          step("review", round, 8 + random() * 12);
+          for (const lens of lenses) {
+            spend(`reviewer-${lens}`, round, 4000 + random() * 7000);
+            reviews[lens] = round < total && random() < (lens === "security" ? 0.7 : 0.4) ? "CHANGES" : "PASS";
+          }
+          if (round < total && Object.values(reviews).every((v) => v === "PASS")) reviews.code = "CHANGES";
+        }
+        rounds.push({ gate, reviews });
+      }
+      if (random() < 0.12) step("needs-human", total, 90 + random() * 300);
+      step("verify", total, 6 + random() * 8);
+      spend("verifier", total, 5000 + random() * 5000);
+      step("hand-over", total, 3);
+      step("handed-over", total, 120 + random() * 900);
+      if (at < now) {
+        step("merged", total, 20 + random() * 60);
+        step("test", total, 10 + random() * 15);
+        spend("tester", total, 8000 + random() * 8000);
+        step("analysis", total, 4);
+        spend("analyst", total, 3000);
+        step("delivered", total, 0);
+      }
+      jobs.push({
+        history: history.filter((entry) => Date.parse(entry.at) <= now),
+        tokens: tokens.map((one) => ({ ...one, written: Math.round(one.written) })),
+        rounds,
+      });
+    }
+  }
+  return jobs;
 }

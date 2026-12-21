@@ -94,6 +94,7 @@ function said(job, stop, copy) {
   const whose = {
     "needs-info": "waiting on your answer",
     "needs-human": "stopped, needs you",
+    paused: "paused by you",
     "handed-over": "pull request ready for review",
     merged: job.served ? "deployed, ready to test" : "merged, waits for the deployment",
     delivered: "delivered",

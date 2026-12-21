@@ -21,3 +21,14 @@ and, once they exist, the worktree, the branch and the round.
 
 Write the file for whoever comes next: what you found and where, with paths and lines. Reply with
 its first line alone.
+
+**Asking the developer.** When your file asks the developer something, number each question, and when
+the answer is a choice, list the answers you see as `-` items under it, each with what it builds or
+costs. Put the one you recommend first and open it with `**Recommended:**`. The dashboard turns them
+into buttons, so each must read as a whole answer:
+
+```markdown
+1. Should a partial refund show as its own line, or change the order's total?
+   - **Recommended:** its own line under the total: the total stays what the customer paid.
+   - a new total: the order shows what it costs after the refund.
+```

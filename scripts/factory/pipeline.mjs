@@ -8,8 +8,11 @@ export const MAX_ROUNDS = 3;
 
 /** Stages in which a job waits for a person's words, and takes them. */
 export const ASKING = new Set(["needs-info", "needs-human", "handed-over"]);
-/** Those, and the one that waits for the test environment. A job that waits holds no slot. */
-export const WAITING = new Set([...ASKING, "merged"]);
+/**
+ * Those, the one that waits for the test environment, and a job the developer paused. A job that
+ * waits holds no slot.
+ */
+export const WAITING = new Set([...ASKING, "merged", "paused"]);
 export const FINISHED = new Set(["delivered", "dropped"]);
 
 const RISKS = ["low", "medium", "high"];
@@ -393,4 +396,46 @@ export function action(job, has) {
     default:
       return { wait: job.why };
   }
+}
+
+// ---- What the developer may ask of a job from the dashboard ------------------------------------
+
+/** A stage that stopped with `needs-human`, and the files its agents or script write, to run again. */
+const AGAIN = {
+  plan: () => ["plan.md"],
+  build: (round) => [`${round}/build.md`],
+  gate: (round) => [`${round}/checks.md`],
+  // Only the reviewers that did not pass start again.
+  review: (round, read, job) =>
+    Object.keys(job.reviewers ?? {})
+      .map((name) => `${round}/review-${name}.md`)
+      .filter((file) => header(read(file) ?? "").VERDICT !== "PASS"),
+  verify: (round) => [`${round}/handover.md`],
+  test: () => ["test.md"],
+};
+
+/** The stage a job that needs a person stopped in, when it can simply run again, or null. */
+export function stoppedIn(job) {
+  if (job.stage !== "needs-human") return null;
+  const last = job.history.findLast(({ stage }) => stage !== "needs-human");
+  return last && AGAIN[last.stage] ? last.stage : null;
+}
+
+/** The files to put aside before the stage a job stopped in runs again. */
+export function againFiles(job, read) {
+  const stage = stoppedIn(job);
+  require(stage, `#${job.issue} did not stop in a stage that can run again`);
+  return AGAIN[stage](`round-${job.round}`, read, job);
+}
+
+/**
+ * What the developer may ask of a job now: `pause` one at work, which stops before its next step;
+ * `resume` one paused; `retry` the stage that stopped and needs them; `drop` any that is not finished.
+ */
+export function controlsFor(job) {
+  if (FINISHED.has(job.stage)) return [];
+  if (job.stage === "paused") return ["resume", "drop"];
+  if (stoppedIn(job)) return ["retry", "drop"];
+  if (WAITING.has(job.stage)) return ["drop"];
+  return ["pause", "drop"];
 }

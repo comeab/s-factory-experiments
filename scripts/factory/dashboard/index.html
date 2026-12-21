@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <title>Software factory</title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" id="icon" href="data:," />
     <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/faces.css" />
@@ -13,10 +13,13 @@
     <header>
       <h1><a id="title" href="#board">Software factory</a></h1>
       <p id="count" role="status"></p>
-      <form class="look" aria-label="Look">
-        <label>Theme <select id="theme-choice"></select></label>
-        <label><input type="checkbox" id="faces-choice" /> Faces</label>
-      </form>
+      <div class="tools">
+        <button type="button" id="notify-choice" class="notify" hidden>Notify me</button>
+        <form class="look" aria-label="Look">
+          <label>Theme <select id="theme-choice"></select></label>
+          <label><input type="checkbox" id="faces-choice" /> Faces</label>
+        </form>
+      </div>
     </header>
     <p id="look-notice" role="alert" hidden></p>
     <div id="scene" hidden></div>

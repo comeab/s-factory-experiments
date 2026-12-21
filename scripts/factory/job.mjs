@@ -13,6 +13,9 @@
 //   node scripts/factory/job.mjs wait                return when a waiting job can move on: an answer on
 //                                                    the dashboard, a conflict, or a change to test
 //   node scripts/factory/job.mjs drop <issue>        stop a job; keeps its branch and worktree
+//
+// The dashboard asks for a job to be paused, resumed, run again or dropped with a request in its
+// folder; `next`, and `show` for a job a run left at work, carry it out.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -22,7 +25,9 @@ import {
   ASKING,
   action,
   afterFeedback,
+  againFiles,
   CONCURRENCY,
+  controlsFor,
   decide,
   FINISHED,
   header,
@@ -31,6 +36,7 @@ import {
   Refused,
   requireGated,
   section,
+  stoppedIn,
   WAITING,
 } from "./pipeline.mjs";
 import { commentsFile, pullFor, pullIn, question, TEAM, unsent } from "./pull.mjs";
@@ -46,6 +52,7 @@ import {
   quote,
   REPO,
   readerOf,
+  REQUEST,
   retire,
   run,
   saveJob,
@@ -62,13 +69,32 @@ const MARKER = "<!-- factory -->";
 const running = () =>
   allJobs().filter((job) => !WAITING.has(job.stage) && !FINISHED.has(job.stage));
 
-function print(job) {
-  const { issue, stage, round, why, url } = job;
-  const now = action(job, (file) => existsSync(join(job.folder, file)));
+/** The job a command leaves, printed once it is done: a move may be followed by a pause. */
+let printed = null;
+const print = (job) => {
+  printed = job;
+};
+
+function flush() {
+  if (!printed) return;
+  const { issue, stage, round, why, url } = printed;
+  const now = action(printed, (file) => existsSync(join(printed.folder, file)));
   console.log(JSON.stringify({ issue, stage, round, why, url, ...now }, null, 2));
 }
 
 const hasAnswer = (job) => existsSync(join(job.folder, ANSWER));
+
+/** What the developer asked of the job on the dashboard, when the job still allows it, or null. */
+function requestOf(job) {
+  const path = join(job.folder, REQUEST);
+  if (!existsSync(path)) return null;
+  try {
+    const { action: asked } = JSON.parse(readFileSync(path, "utf8"));
+    return controlsFor(job).includes(asked) ? asked : null;
+  } catch {
+    return null;
+  }
+}
 
 function requireSlot(issue) {
   const busy = running().filter((job) => job.issue !== issue);
@@ -304,7 +330,10 @@ function reopen(job) {
   toConflicts(job);
 }
 
-function next(job) {
+function move(job) {
+  if (job.stage === "paused") {
+    throw new Refused(`#${job.issue} is paused: resume it on the dashboard`);
+  }
   if (ASKING.has(job.stage) && hasAnswer(job)) {
     feedback(job, readerOf(job)(ANSWER).trim());
     return retire(job, ANSWER);
@@ -335,6 +364,65 @@ function next(job) {
   Object.assign(job, change, { tokens: tokensOf(job) });
   saveJob(job);
   print(job);
+}
+
+/** Stops a job, whatever it was doing. Its branch and worktree stay. */
+function drop(job, why) {
+  Object.assign(job, { stage: "dropped", why });
+  saveJob(job);
+  print(job);
+}
+
+/** A job at work stops before its next step, until the developer resumes it. */
+function park(job) {
+  Object.assign(job, { stage: "paused", resume: job.stage, why: "paused on the dashboard" });
+  saveJob(job);
+  print(job);
+}
+
+function resume(job) {
+  requireSlot(job.issue);
+  const { resume: stage } = job;
+  delete job.resume;
+  Object.assign(job, { stage, why: "resumed on the dashboard" });
+  saveJob(job);
+  print(job);
+}
+
+/** The stage that stopped runs again as it was, without anybody's words: a flaky check, a server down. */
+function retry(job) {
+  const stage = stoppedIn(job);
+  const files = againFiles(job, readerOf(job));
+  requireSlot(job.issue);
+  for (const file of files) retire(job, file);
+  Object.assign(job, { stage, why: "run again from the dashboard" });
+  saveJob(job);
+  print(job);
+}
+
+/**
+ * Moves the job on, as the developer asked on the dashboard when they did. A pause waits for the
+ * step that ends now to be recorded, and holds the job before the next one.
+ */
+function next(job) {
+  const asked = requestOf(job);
+  if (asked === "drop") drop(job, "the developer dropped it on the dashboard");
+  else if (asked === "resume") resume(job);
+  else if (asked === "retry") retry(job);
+  else {
+    move(job);
+    if (asked === "pause" && !WAITING.has(job.stage) && !FINISHED.has(job.stage)) park(job);
+  }
+  retire(job, REQUEST);
+}
+
+/** A job a run left at work, as it stands; a pause or a drop asked meanwhile is carried out now. */
+function show(job) {
+  const asked = requestOf(job);
+  if (asked === "drop") drop(job, "the developer dropped it on the dashboard");
+  else if (asked === "pause") park(job);
+  else print(job);
+  retire(job, REQUEST);
 }
 
 function handOver(job) {
@@ -430,6 +518,7 @@ function prospects() {
   for (const job of allJobs().filter((one) => WAITING.has(one.stage))) {
     const { issue, stage } = job;
     if (hasAnswer(job)) found.set(issue, { go: true, why: "answered on the dashboard" });
+    else if (requestOf(job)) found.set(issue, { go: true, why: `${requestOf(job)} asked on the dashboard` });
     else if (stage !== "handed-over") found.set(issue, { why: job.why });
     else {
       const pull = followPull(job);
@@ -443,6 +532,7 @@ function prospects() {
     }
   }
   for (const job of allJobs().filter(({ stage }) => stage === "merged")) {
+    if (requestOf(job)) continue;
     const change = afterMerge(job);
     found.set(job.issue, { go: Boolean(change), why: (change ?? job).why });
   }
@@ -466,7 +556,7 @@ async function wait() {
     const waiting = allJobs().filter((job) => WAITING.has(job.stage));
     if (waiting.length === 0) return console.log("no job waits");
     const ready = waiting
-      .filter((job) => hasAnswer(job) || known.get(job.issue)?.go)
+      .filter((job) => hasAnswer(job) || requestOf(job) || known.get(job.issue)?.go)
       .map((job) => ["next", job.issue, job.stage].join("\t"));
     if (ready.length > 0 && running().length < CONCURRENCY) return console.log(ready.join("\n"));
     await sleep(1000);
@@ -505,11 +595,10 @@ function queue() {
 const COMMANDS = {
   create,
   next: (issue) => next(loadJob(issue)),
-  show: (issue) => print(loadJob(issue)),
+  show: (issue) => show(loadJob(issue)),
   "hand-over": (issue) => handOver(loadJob(issue)),
   feedback: (issue) => feedback(loadJob(issue), readFileSync(0, "utf8").trim()),
-  drop: (issue) =>
-    saveJob({ ...loadJob(issue), stage: "dropped", why: "the developer dropped it" }),
+  drop: (issue) => drop(loadJob(issue), "the developer dropped it"),
 };
 
 main(([command, issue]) => {
@@ -521,4 +610,5 @@ main(([command, issue]) => {
     );
   }
   COMMANDS[command](Number(issue));
+  flush();
 });

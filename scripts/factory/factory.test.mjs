@@ -631,7 +631,11 @@ test("a job runs from the queue to a pull request, and a merge of documents alon
   assert.equal(stage(f.run("job", ["next", "7"])), "plan");
   assert.equal(f.git(f.worktree, "branch", "--show-current"), "docs/7-letter");
   f.write("plan.md", "PLAN: READY\n\n## Tasks\n\n1. Write it.\n");
+  assert.equal(f.get('respond("/api/jobs/7/brief")').status, 404, "nothing built, no brief");
   assert.equal(stage(f.run("job", ["next", "7"])), "build");
+  const brief = f.get('respond("/api/jobs/7/brief")').body;
+  assert.match(brief, /^# #7 Print the letter/);
+  assert.match(brief, new RegExp(`cd ${f.worktree} {3}# the branch is checked out here`));
 
   writeFileSync(join(f.worktree, "letter.md"), "Letter\n");
   f.write("round-1/build.md", "BUILD: READY\n");
@@ -1122,6 +1126,72 @@ test("an answer on the dashboard reaches the job, and the issue that asked", (t)
   assert.equal(f.run("job", ["wait"]).stdout, "no job waits\n");
 });
 
+test("a pause asked on the dashboard holds a job before its next step, until it is resumed", (t) => {
+  const f = setUp();
+  t.after(f.clean);
+  f.run("job", ["create", "7"]);
+  const ask = (action) => f.get(`control(7, ${JSON.stringify(action)})`).status;
+  const shown = () => JSON.parse(f.get('respond("/api/jobs")').body)[0];
+  assert.deepEqual(shown().controls, ["pause", "drop"]);
+  assert.equal(ask("resume"), 409, "only a paused job resumes");
+  assert.equal(ask("pause"), 200);
+  assert.equal(shown().request, "pause");
+  assert.equal(f.writes().length, 0, "the page itself writes nothing to GitHub");
+
+  // The agent at work finishes; the move it earned is kept, and the job stops before the plan.
+  f.write("intake.md", "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nBRANCH: docs/7-letter\n");
+  const paused = JSON.parse(f.run("job", ["next", "7"]).stdout);
+  assert.equal(paused.stage, "paused");
+  assert.equal(paused.wait, "paused on the dashboard");
+  assert.deepEqual(shown().history.map(({ stage }) => stage), ["intake", "plan", "paused"]);
+  assert.equal(shown().again, "plan");
+  assert.match(f.run("job", ["next", "7"]).stderr, /paused: resume it on the dashboard/);
+  assert.match(f.run("job", ["queue"]).stdout, /^wait\t7\tpaused/m);
+
+  assert.equal(ask("resume"), 200);
+  assert.equal(f.run("job", ["wait"]).stdout, "next\t7\tpaused\n");
+  const resumed = JSON.parse(f.run("job", ["next", "7"]).stdout);
+  assert.equal(resumed.stage, "plan");
+  assert.equal(resumed.spawn[0].agent, "factory-planner");
+  assert.equal(shown().request, null);
+});
+
+test("a stage that stopped runs again when asked, from what it read, without the developer's words", (t) => {
+  const f = setUp();
+  t.after(f.clean);
+  f.run("job", ["create", "7"]);
+  f.write("intake.md", "INTAKE: READY\nTEXT: current\nRISK: low\nSURFACES: none\nBRANCH: docs/7-letter\n");
+  f.run("job", ["next", "7"]);
+  f.write("plan.md", "PLAN: BLOCKED\n\n## Blocked\n\nThe test server was down.\n");
+  assert.equal(stage(f.run("job", ["next", "7"])), "needs-human");
+  const [shown] = JSON.parse(f.get('respond("/api/jobs")').body);
+  assert.deepEqual([shown.controls, shown.again], [["retry", "drop"], "plan"]);
+
+  assert.equal(f.get('control(7, "retry")').status, 200);
+  assert.match(f.run("job", ["queue"]).stdout, /^next\t7\tneeds-human\tretry asked on the dashboard/m);
+  const again = JSON.parse(f.run("job", ["next", "7"]).stdout);
+  assert.equal(again.stage, "plan");
+  assert.equal(again.why, "run again from the dashboard");
+  assert.equal(existsSync(join(f.folder, "plan.md")), false);
+  assert.equal(existsSync(join(f.folder, "plan.md.old")), true);
+  assert.equal(existsSync(join(f.folder, "feedback-1.md")), false);
+});
+
+test("a drop asked on the dashboard stops the job once its step ends, or at once when no run has it", (t) => {
+  const f = setUp();
+  t.after(f.clean);
+  f.run("job", ["create", "7"]);
+  assert.equal(f.get('control(7, "drop")').status, 200);
+  assert.equal(f.get('control(7, "cancel")').status, 200);
+  assert.equal(JSON.parse(f.get('respond("/api/jobs")').body)[0].request, null);
+  f.get('control(7, "drop")');
+  // A new run finds the job at intake, and carries the drop out instead of starting intake again.
+  const dropped = JSON.parse(f.run("job", ["show", "7"]).stdout);
+  assert.equal(dropped.stage, "dropped");
+  assert.equal(dropped.why, "the developer dropped it on the dashboard");
+  assert.equal(f.get('control(7, "drop")').status, 409);
+});
+
 test("only the dashboard's own page can answer", () => {
   const f = setUp();
   const host = "127.0.0.1:4700";
@@ -1168,6 +1238,7 @@ test("the dashboard shows a waiting job's question, and only the files of its fo
   f.run("job", ["next", "7"]);
   const [shown] = JSON.parse(get("/api/jobs").body);
   assert.equal(shown.question, "1. Which date?");
+  assert.deepEqual(shown.context, { file: "intake.md", issue: "> AC-01 prints." });
   assert.deepEqual(
     shown.history.map(({ stage: name }) => name),
     ["intake", "needs-info"],

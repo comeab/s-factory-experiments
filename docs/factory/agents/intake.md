@@ -118,5 +118,6 @@ For NOT-READY only.
 
 `RISK`, `SURFACES` and `BRANCH` are for `READY` only, and `REPRODUCED` and `## Reproduction` for a bug
 only. `## Questions` is posted on the issue word for word, in the language of the issue: numbered, each one
-answerable by itself, each with the reading you recommend and what it builds, the blocking ones first.
+answerable by itself, each with the readings you see and what each builds, the one you recommend
+marked, as [`job.md`](job.md) shows; the blocking ones first.
 Ask only what stops the start.

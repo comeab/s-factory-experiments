@@ -86,4 +86,5 @@ it counts. For "as before", "already", "only", "never" and "unchanged", look at 
 this commit. Correct what is not so, or leave it out.
 
 Answer `BLOCKED` when the plan cannot be met, a business question appears, or the environment fails.
-Say exactly what stops you under `## Blocked`, and commit what stands.
+Say exactly what stops you under `## Blocked`, with the choices you see as [`job.md`](job.md) asks
+when one is the developer's, and commit what stands.

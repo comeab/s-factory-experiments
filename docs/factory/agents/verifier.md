@@ -37,7 +37,8 @@ For `TEXT`: each sentence of `pr.md` that is not so, or that it leaves out, and 
 
 ## For the developer
 
-Where to look first, and why. When escalating: the decision needed, or what is missing.
+Where to look first, and why. When escalating: the decision needed, with its choices as
+[`job.md`](job.md) asks, or what is missing.
 ```
 
 `READY` takes every criterion verified and a `pr.md` that is true. `TEXT` is for every criterion

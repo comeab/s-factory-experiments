@@ -58,6 +58,9 @@ export function moodOf(job, id, now = Date.now()) {
     return theirs === "analysis" && now - lastMove(job) < CELEBRATE_MS ? "celebrating" : null;
   }
   if (station !== theirs || job.stage === "dropped") return null;
+  if (job.stage === "paused") {
+    return reviewer && !(id in (job.rounds?.at(-1)?.reviews ?? {})) ? null : "waiting";
+  }
   const lastRound = job.round > 1 && job.round >= job.roundLimit && ROUND.includes(station);
   if (reviewer) {
     const reviews = job.rounds?.at(-1)?.reviews ?? {};
