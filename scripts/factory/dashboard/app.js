@@ -1,0 +1,607 @@
+// The dashboard's page: the board at #board, a job at #<issue>, one of its files at #<issue>/<path>.
+import { chip, el, link, markdown, TONES, words } from "./dom.js";
+import { bindRequirements, requirementsLink, requirementsPage } from "./requirements.js";
+import { asks, bindTexts, textsLink, textsPage } from "./texts.js";
+
+const POLL_MS = 3000;
+const STATIONS = [
+  ...["intake", "plan", "build", "gate", "review", "verify", "hand-over"],
+  ...["merged", "test"],
+];
+/** The station a job waits to enter, when that is not for the factory to do. */
+const NEXT = { "handed-over": "merged", merged: "test" };
+const ASKING = ["needs-info", "needs-human"];
+const FINISHED = ["delivered", "dropped"];
+
+const view = document.querySelector("#view");
+const count = document.querySelector("#count");
+const title = document.querySelector("#title");
+
+function duration(ms) {
+  const minutes = Math.round(ms / 60_000);
+  if (ms < 60_000) return `${Math.max(1, Math.round(ms / 1000))} s`;
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48
+    ? `${hours} h ${minutes % 60} min`
+    : `${Math.floor(hours / 24)} d ${hours % 24} h`;
+}
+
+// ---- A job on the line -------------------------------------------------------------------------
+
+/** How long the job spent at each station, all its visits together. */
+function timeAt(job) {
+  const total = {};
+  job.history.forEach(({ stage, at }, index) => {
+    const until = job.history[index + 1]?.at ?? new Date().toISOString();
+    total[stage] = (total[stage] ?? 0) + (Date.parse(until) - Date.parse(at));
+  });
+  return total;
+}
+
+function verdicts(job, station) {
+  if (station === "gate") return job.rounds.map((round) => round.gate);
+  if (station === "verify") return job.rounds.map((round) => round.verify);
+  if (station === "test") return [job.test];
+  if (station !== "review") return [];
+  return job.rounds.map((round) => {
+    const reviews = Object.values(round.reviews);
+    if (reviews.includes("CHANGES")) return "CHANGES";
+    if (reviews.includes("TEXT")) return "TEXT";
+    return reviews.length > 0 && reviews.every(Boolean) ? "PASS" : null;
+  });
+}
+
+const DAY = new Intl.DateTimeFormat("en-GB", {
+  ...{ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" },
+});
+
+function line(job) {
+  const times = timeAt(job);
+  const merged = job.history.findLast(({ stage }) => stage === "merged");
+  const told = (station) => {
+    if (station === "merged") return merged ? DAY.format(new Date(merged.at)) : "";
+    return times[station] ? duration(times[station]) : "";
+  };
+  const complete = job.stage === "delivered" || job.stage === "analysis";
+  // A job that asks stands at the last station it reached.
+  const standing =
+    NEXT[job.stage] ?? job.history.findLast(({ stage }) => STATIONS.includes(stage)).stage;
+  const working = STATIONS.includes(job.stage) && !NEXT[job.stage];
+  const reached = STATIONS.indexOf(standing);
+  return el(
+    "ol",
+    { className: "line" },
+    STATIONS.map((station, index) => {
+      let state = index < reached || complete ? "done" : "ahead";
+      if (index === reached && !complete) state = working ? "now" : "held";
+      const results = verdicts(job, station).filter(Boolean);
+      return el(
+        "li",
+        { className: state },
+        el("span", { className: "name" }, station),
+        el("span", { className: "time" }, told(station)),
+        (results.length > 0 &&
+          el(
+            "span",
+            { className: "results" },
+            results.flatMap((verdict, n) => [
+              n > 0 ? ", " : "",
+              el("span", { className: TONES[verdict] }, words(verdict)),
+            ]),
+          )) ||
+          null,
+      );
+    }),
+  );
+}
+
+/** Links to the issues of the bugs the test found: those the factory takes up, or those it left. */
+function bugsFiled(job, queued, text) {
+  const links = job.bugs
+    .filter((bug) => bug.queued === queued)
+    .flatMap(({ issue }) => [" ", link(job.issueUrl.replace(/\d+$/, issue), `#${issue}`)]);
+  return links.length > 0 ? [text, ...links, "."] : [];
+}
+
+function status(job) {
+  const { stage, why, round, roundLimit } = job;
+  if (stage === "handed-over")
+    return [
+      job.conflicts
+        ? "It conflicts with main. An open factory run sends it back to the builder; otherwise the next one does. "
+        : "The factory is done. Someone other than the author reviews and merges. ",
+      link(job.url, "Open the pull request"),
+    ];
+  if (stage === "needs-info")
+    return ["Intake asked on ", link(job.issueUrl, "the issue"), ". Answer here or there."];
+  if (stage === "needs-human") return [`Stopped: ${why}.`];
+  if (stage === "merged" && job.served) {
+    return [
+      "Merged and deployed to the test environment (",
+      el("code", {}, job.served),
+      "). An open factory run tests it now; otherwise ",
+      el("code", {}, "/factory run"),
+      " does. ",
+      link(job.url, "Open the pull request"),
+    ];
+  }
+  if (stage === "merged") {
+    return [
+      "Merged. Once its deployment to the test environment succeeds, an open factory run tests it by itself. ",
+      link(job.url, "Open the pull request"),
+    ];
+  }
+  if (stage === "test") return [`In test: ${why}.`];
+  if (stage === "analysis") return [`Done: ${why}. Last, an agent looks back at how the job went.`];
+  if (stage === "dropped") return [`Dropped: ${why}.`];
+  if (stage === "delivered") {
+    return [
+      `Delivered: ${why}.`,
+      ...bugsFiled(job, true, " Filed, and queued to fix:"),
+      ...bugsFiled(job, false, " Filed, and left for you to queue with the factory label:"),
+    ];
+  }
+  return [
+    `In ${stage}${round > 0 ? `, round ${round} of ${roundLimit}` : ""}. Last: ${why ?? "started"}.`,
+  ];
+}
+
+const thousands = (count) =>
+  count < 1_000_000 ? `${Math.round(count / 1000)}k` : `${(count / 1_000_000).toFixed(1)}M`;
+
+/** The job's risk and tokens and, when it is in someone's hands, for how long. */
+function facts(job) {
+  const since = Date.now() - Date.parse(job.history.at(-1).at);
+  return [
+    job.risk ? `, ${job.risk} risk` : "",
+    ASKING.includes(job.stage) ? `, waiting ${duration(since)}` : "",
+    job.stage === "handed-over" ? `, handed over ${duration(since)} ago` : "",
+    job.tokens
+      ? `, tokens: ${thousands(job.tokens.written)} written, ${thousands(job.tokens.read + job.tokens.cached)} read`
+      : "",
+  ].join("");
+}
+
+// ---- Answers -----------------------------------------------------------------------------------
+
+/** What is typed for each job, kept while the page redraws under it, and why it was not saved. */
+const drafts = new Map();
+const refusals = new Map();
+
+/** Redraws even when the jobs say the same, as the page's own state changed. */
+function redraw() {
+  shown = "";
+  return refresh();
+}
+
+async function send(job) {
+  try {
+    const response = await fetch(`/api/jobs/${job.issue}/answer`, {
+      method: "POST",
+      body: drafts.get(job.issue) ?? "",
+    });
+    refusals.set(job.issue, response.ok ? "" : await response.text());
+    if (response.ok) drafts.delete(job.issue);
+  } catch {
+    refusals.set(job.issue, "Not saved: the dashboard does not answer. Your text is still here.");
+  }
+  return redraw();
+}
+
+const ASKS = {
+  "needs-info": ["Your answer", "Answer, and post it on the issue"],
+  "needs-human": ["What should the factory do?", "Send to the factory"],
+  "handed-over": ["Changes to ask for", "Send to the factory"],
+};
+
+/** A button that opens the form, with the words it starts from. */
+function opener(job, text, words) {
+  const button = el("button", { type: "button", className: "quiet" }, text);
+  button.addEventListener("click", async () => {
+    drafts.set(job.issue, words);
+    await redraw();
+    document.querySelector(`#answer-${job.issue}`)?.focus();
+  });
+  return button;
+}
+
+function savedAnswer(job) {
+  return el(
+    "div",
+    { className: "answer" },
+    el(
+      "p",
+      {},
+      "Your answer is saved. An open factory run takes it within seconds. Otherwise the next ",
+      el("code", {}, "/factory run"),
+      " does.",
+    ),
+    el("blockquote", {}, job.answer.trim()),
+    opener(job, "Change it", job.answer.trim()),
+  );
+}
+
+const placeOf = ({ author, place }) => `@${author}${place ? ` on ${place}` : ""}`;
+
+/** The review's comments as the words to send. Each keeps its address, which says that it was sent. */
+const asWords = (comments) =>
+  `Carry out these comments of the pull request's review:\n\n${comments
+    .map((one) => `${placeOf(one)} (${one.url}):\n${one.body.replace(/^/gm, "> ")}`)
+    .join("\n\n")}\n`;
+
+/** What the team wrote on the pull request, for the developer to send on or leave. */
+function review(job) {
+  const several = job.comments.length > 1;
+  return el(
+    "div",
+    { className: "answer" },
+    job.comments.length > 0
+      ? el(
+          "ul",
+          { className: "comments", ariaLabel: "Comments on the pull request" },
+          job.comments.map((one) =>
+            el("li", {}, link(one.url, placeOf(one)), el("blockquote", {}, one.body)),
+          ),
+        )
+      : null,
+    el(
+      "div",
+      { className: "actions" },
+      job.comments.length > 0
+        ? opener(job, several ? "Send these comments" : "Send this comment", asWords(job.comments))
+        : null,
+      opener(job, "Ask for changes", ""),
+    ),
+  );
+}
+
+function answerForm(job) {
+  if (!ASKS[job.stage]) return null;
+  if (!drafts.has(job.issue)) {
+    if (job.answer) return savedAnswer(job);
+    // A pull request mostly needs its review, which is not given here.
+    if (job.stage === "handed-over") return review(job);
+  }
+  const [label, action] = ASKS[job.stage];
+  const id = `answer-${job.issue}`;
+  const field = el("textarea", { id, rows: 2, required: true, maxLength: 20_000 });
+  field.value = drafts.get(job.issue) ?? "";
+  field.addEventListener("input", () => drafts.set(job.issue, field.value));
+  const refusal = refusals.get(job.issue);
+  const form = el(
+    "form",
+    { className: "answer" },
+    el("label", { htmlFor: id }, label),
+    field,
+    el("button", {}, action),
+    refusal ? el("p", { role: "alert" }, refusal) : null,
+  );
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    send(job);
+  });
+  return form;
+}
+
+// ---- The board ---------------------------------------------------------------------------------
+
+/** The board's columns, each with the stages it holds. A job that asks stays where it stopped. */
+const COLUMNS = [
+  { name: "Intake", stages: ["intake"] },
+  { name: "Plan", stages: ["plan"] },
+  { name: "Build", stages: ["build", "gate"] },
+  { name: "Review", stages: ["review", "verify"] },
+  { name: "Pull request", stages: ["hand-over", "handed-over"] },
+  { name: "On test", stages: ["merged", "test"] },
+  { name: "Done", stages: ["analysis", ...FINISHED] },
+];
+/** How many finished jobs show before the rest fold away. */
+const RECENT = 5;
+
+/** The station a job stands at: where it works, or the last one it reached. */
+const stationOf = (job) =>
+  ASKING.includes(job.stage)
+    ? (job.history.findLast(({ stage }) => STATIONS.includes(stage))?.stage ?? "intake")
+    : job.stage;
+
+const columnOf = (job) =>
+  COLUMNS.find(({ stages }) => stages.includes(stationOf(job))) ?? COLUMNS[0];
+
+const isRunning = (job) =>
+  (STATIONS.includes(job.stage) && !NEXT[job.stage]) || job.stage === "analysis";
+
+/** The card's flag: whose move it is, in one tone. */
+function flag(job) {
+  if (job.stage === "needs-info") return ["ask", "Waiting on your answer"];
+  if (job.stage === "needs-human") return ["ask", "Stopped: needs you"];
+  if (job.stage === "handed-over")
+    return job.conflicts ? ["bad", "Conflicts with main"] : ["review", "Ready for review"];
+  if (job.stage === "merged") {
+    return job.served
+      ? ["review", "Deployed: ready to test"]
+      : ["idle", "Waits for the deployment"];
+  }
+  if (job.stage === "delivered") return ["good", "Delivered"];
+  if (job.stage === "dropped") return ["idle", "Dropped"];
+  if (job.stage === "analysis") return ["work", "Looking back"];
+  return ["work", "Working"];
+}
+
+/** Where in its column the job is: the station, the round, and that station's verdicts. */
+function where(job) {
+  const station = stationOf(job);
+  const column = columnOf(job);
+  const results = verdicts(job, station).filter(Boolean);
+  const named = column.stages.length > 1 && STATIONS.includes(station);
+  const round = job.round > 0 && ["build", "gate", "review", "verify"].includes(station);
+  if (!named && !round && results.length === 0) return null;
+  return el(
+    "p",
+    { className: "where" },
+    named ? el("span", { className: "station" }, station) : null,
+    round ? el("span", {}, `round ${job.round} of ${job.roundLimit}`) : null,
+    // The last round's verdict; the job's page has them all.
+    results.length > 0 ? chip(results.at(-1)) : null,
+  );
+}
+
+function card(job) {
+  const [tone, says] = flag(job);
+  const since = duration(Date.now() - Date.parse(job.history.at(-1).at));
+  return el(
+    "li",
+    {},
+    el(
+      "article",
+      { className: `card ${tone}` },
+      el(
+        "p",
+        { className: "top" },
+        link(job.issueUrl, `#${job.issue}`),
+        job.risk ? el("span", { className: `risk ${job.risk}` }, `${job.risk} risk`) : null,
+      ),
+      el("h3", {}, el("a", { href: `#${job.issue}` }, job.title)),
+      el(
+        "p",
+        { className: "flag" },
+        el("span", { className: "dot", ariaHidden: "true" }),
+        `${says} · ${since}`,
+      ),
+      where(job),
+      el(
+        "p",
+        { className: "status" },
+        // The column and the line above already say where a working job is.
+        STATIONS.includes(job.stage) && !NEXT[job.stage]
+          ? `Last: ${job.why ?? "started"}.`
+          : status(job),
+      ),
+      job.question ? el("div", { className: "question" }, markdown(job.question)) : null,
+      answerForm(job),
+      job.tokens
+        ? el(
+            "p",
+            { className: "tokens" },
+            `${thousands(job.tokens.written)} written, ${thousands(job.tokens.read + job.tokens.cached)} read`,
+          )
+        : null,
+    ),
+  );
+}
+
+const lastMove = (job) => Date.parse(job.history.at(-1).at);
+
+/** Jobs that wait on someone come first, then the longest waiting. */
+const order = (a, b) =>
+  Number(ASKING.includes(b.stage)) - Number(ASKING.includes(a.stage)) || lastMove(a) - lastMove(b);
+
+/** Whether the older finished jobs are shown, kept while the page redraws. */
+let olderShown = false;
+
+function column({ name }, jobs) {
+  const done = name === "Done";
+  // Finished jobs, the last to finish first.
+  const sorted = jobs.toSorted(done ? (a, b) => lastMove(b) - lastMove(a) : order);
+  const shown = done && !olderShown ? sorted.slice(0, RECENT) : sorted;
+  const hidden = sorted.length - shown.length;
+  const asking = jobs.filter((job) => ASKING.includes(job.stage)).length;
+  let more = null;
+  if (done && sorted.length > RECENT) {
+    more = el(
+      "button",
+      { type: "button", className: "quiet more" },
+      olderShown ? "Show fewer" : `Show ${hidden} older`,
+    );
+    more.addEventListener("click", () => {
+      olderShown = !olderShown;
+      redraw();
+    });
+  }
+  return el(
+    "section",
+    { className: jobs.length === 0 ? "column empty-column" : "column", ariaLabel: name },
+    el(
+      "h2",
+      {},
+      name,
+      " ",
+      el("span", { className: "count" }, String(jobs.length)),
+      asking > 0 ? [" ", el("span", { className: "asking" }, `${asking} for you`)] : null,
+    ),
+    jobs.length === 0
+      ? el("p", { className: "none" }, "None")
+      : el("ol", { className: "cards" }, shown.map(card)),
+    more,
+  );
+}
+
+function board(jobs, texts, requirements, factory) {
+  const descriptions = textsLink(texts);
+  const { labels, requireReady } = factory;
+  const hint =
+    jobs.length === 0
+      ? el(
+          "p",
+          { className: "hint" },
+          "Nothing on the line. Assign yourself an issue",
+          requireReady ? [" labelled ", el("code", {}, labels.ready)] : null,
+          ", add the label ",
+          el("code", {}, labels.factory),
+          ", and type ",
+          el("code", {}, "/factory run"),
+          ".",
+        )
+      : null;
+  const groups = COLUMNS.map((one) => [one, jobs.filter((job) => columnOf(job) === one)]);
+  const lanes = el(
+    "div",
+    { className: "board", ariaLabel: "Jobs by stage", role: "region", tabIndex: 0 },
+    groups.map(([one, group]) => column(one, group)),
+  );
+  // An empty column keeps its place on the line, narrow; on a phone a full column fills the screen.
+  const widths = (full, empty) =>
+    groups.map(([, group]) => (group.length > 0 ? full : empty)).join(" ");
+  lanes.style.setProperty("--lanes", widths("minmax(13rem, 1fr)", "minmax(7rem, 0.4fr)"));
+  lanes.style.setProperty("--phone-lanes", widths("80vw", "7rem"));
+  return [hint, lanes, descriptions, requirementsLink(requirements)].filter(Boolean);
+}
+
+// ---- A job's page ------------------------------------------------------------------------------
+
+const nameOf = (path) =>
+  path
+    .split("/")
+    .at(-1)
+    .replace(/\.md$/, "")
+    .replace(/^review-/, "review: ");
+
+async function jobPage(job, wanted) {
+  const files = await (await fetch(`/api/jobs/${job.issue}/files`)).json();
+  const open =
+    files.find((file) => file.path === wanted) ??
+    files.findLast((file) => file.path.endsWith(".md"));
+  const text = await (await fetch(`/api/jobs/${job.issue}/files/${encodeURI(open.path)}`)).text();
+  const folders = Map.groupBy(files, ({ path }) =>
+    path.includes("/") ? path.split("/")[0] : "job",
+  );
+  return [
+    el("p", { className: "back" }, el("a", { href: "#board" }, "All jobs")),
+    el(
+      "section",
+      {},
+      el("h2", {}, job.title),
+      el(
+        "p",
+        { className: "meta" },
+        link(job.issueUrl, `Issue #${job.issue}`),
+        job.url ? [", ", link(job.url, "pull request")] : "",
+        facts(job),
+        job.branch ? [", ", el("code", {}, job.branch)] : "",
+      ),
+      line(job),
+      el("p", { className: "status" }, status(job)),
+      answerForm(job),
+    ),
+    el(
+      "div",
+      { className: "folder" },
+      el(
+        "nav",
+        { ariaLabel: "Files of the job" },
+        [...folders].flatMap(([folder, list]) => [
+          el("h3", {}, folder.replace("-", " ")),
+          el(
+            "ul",
+            {},
+            list.map(({ path, verdict }) => {
+              const anchor = el("a", { href: `#${job.issue}/${path}` }, nameOf(path));
+              if (path === open.path) anchor.setAttribute("aria-current", "page");
+              return el("li", {}, anchor, verdict ? chip(verdict) : null);
+            }),
+          ),
+        ]),
+      ),
+      el(
+        "div",
+        { className: "file" },
+        !open.path.endsWith(".md")
+          ? // biome-ignore lint/suspicious/noControlCharactersInRegex: a log's colour codes
+            el("pre", { tabIndex: 0 }, text.replace(/\u001b\[[0-9;]*m/g, ""))
+          : markdown(text),
+      ),
+    ),
+  ];
+}
+
+// ---- Refresh -----------------------------------------------------------------------------------
+
+let shown = "";
+let turns = 0;
+
+async function render() {
+  turns += 1;
+  const turn = turns;
+  const [jobs, texts, requirements, factory] = await Promise.all(
+    ["/api/jobs", "/api/texts", "/api/requirements", "/api/factory"].map(async (path) =>
+      (await fetch(path)).json(),
+    ),
+  );
+  const asking = jobs.filter((job) => ASKING.includes(job.stage)).length;
+  const running = jobs.filter(isRunning).length;
+  const toReview = jobs.filter((job) => job.stage === "handed-over").length;
+  const toTest = jobs.filter((job) => job.stage === "merged" && job.served).length;
+  const unsettled = texts.filter(asks).length;
+  const [, issue, path] = /^#(\d+)(?:\/(.+))?$/.exec(decodeURI(location.hash)) ?? [];
+  const job = jobs.find((one) => one.issue === Number(issue));
+  const onTexts = location.hash === "#texts";
+  const [, onRequirements, item] =
+    /^#(requirements)(?:\/(.+))?$/.exec(decodeURI(location.hash)) ?? [];
+  const nodes = job
+    ? await jobPage(job, path)
+    : onTexts
+      ? textsPage(texts)
+      : onRequirements
+        ? requirementsPage(requirements, item)
+        : board(jobs, texts, requirements, factory);
+
+  // A slower answer for a page already left is dropped.
+  if (turn !== turns) return;
+
+  const next = el("main", {}, nodes);
+  // Times move and files grow, but a page that says the same keeps its selection and its focus.
+  if (next.innerHTML === shown) return;
+  const active = document.activeElement;
+  const href = active?.getAttribute("href");
+  const focused = active?.id ? `#${active.id}` : href && `a[href="${CSS.escape(href)}"]`;
+  const caret = active?.tagName === "TEXTAREA" && [active.selectionStart, active.selectionEnd];
+  shown = next.innerHTML;
+  document.body.classList.toggle("wide", !job && !onTexts && !item);
+  view.replaceChildren(...next.childNodes);
+  const again = focused && view.querySelector(focused);
+  again?.focus({ preventScroll: true });
+  if (caret) again?.setSelectionRange(...caret);
+  count.textContent = `${asking} to answer, ${running} running, ${toReview} to review${toTest > 0 ? `, ${toTest} to test` : ""}${unsettled > 0 ? `, ${unsettled} issue texts need a person` : ""}`;
+  title.textContent = factory.name;
+  document.title = asking > 0 ? `(${asking}) ${factory.name}` : factory.name;
+}
+
+async function refresh() {
+  try {
+    await render();
+    document.body.classList.remove("offline");
+  } catch {
+    document.body.classList.add("offline");
+    count.textContent = "The dashboard has stopped. What you see is its last answer.";
+    shown = "";
+  }
+}
+
+bindTexts(redraw);
+bindRequirements(redraw);
+addEventListener("hashchange", () => {
+  scrollTo(0, 0);
+  refresh();
+});
+setInterval(refresh, POLL_MS);
+refresh();

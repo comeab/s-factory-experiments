@@ -1,0 +1,10 @@
+{
+  "name": "s-factory-experiments",
+  "private": true,
+  "type": "module",
+  "description": "An agent software factory for Claude Code, to adopt into a repository with BOOTSTRAP.md",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test scripts/factory/*.test.mjs"
+  }
+}

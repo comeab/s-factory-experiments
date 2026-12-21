@@ -1,0 +1,95 @@
+/* The dashboard's colours, sizes and type: a neutral slate and blue. A project may replace these
+   values with its own design system's; style.css reads only the names below. */
+:root {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Palette */
+  --neutral-0: #ffffff;
+  --neutral-50: #f6f7f9;
+  --neutral-100: #eceef2;
+  --neutral-200: #dde1e7;
+  --neutral-300: #c4cad4;
+  --neutral-500: #6b7385;
+  --neutral-600: #535b6c;
+  --neutral-700: #3b4252;
+  --neutral-900: #171b24;
+  --brand-50: #eaf1fd;
+  --brand-500: #2f62c8;
+  --brand-600: #2553b0;
+  --brand-700: #1d4290;
+  --accent-300: #f2b33d;
+  --success-100: #e3f4e8;
+  --success-700: #1f6b37;
+  --warning-100: #fdf1dc;
+  --warning-500: #c98a12;
+  --warning-700: #7a5200;
+  --danger-100: #fbe6e6;
+  --danger-700: #a12626;
+  --info-100: #e5f0fb;
+  --info-500: #3a7cc4;
+  --info-700: #1d4f86;
+
+  /* Roles */
+  --surface-page: var(--neutral-0);
+  --surface-sunken: var(--neutral-50);
+  --surface-brand: var(--brand-600);
+  --text-primary: var(--neutral-900);
+  --text-secondary: var(--neutral-700);
+  --text-muted: var(--neutral-600);
+  --text-on-brand: var(--neutral-0);
+  --text-link: var(--brand-700);
+  --border-subtle: var(--neutral-200);
+  --border-default: var(--neutral-500);
+  --border-strong: var(--neutral-600);
+  --border-brand-accent: var(--accent-300);
+  --border-width-hairline: 1px;
+  --action-primary-bg: var(--brand-600);
+  --action-primary-bg-hover: var(--brand-700);
+  --action-primary-fg: var(--neutral-0);
+  --action-secondary-bg: var(--neutral-0);
+  --action-secondary-bg-hover: var(--brand-50);
+  --action-secondary-border: var(--border-default);
+  --action-secondary-fg: var(--brand-700);
+  --action-ghost-bg-hover: var(--neutral-100);
+  --status-neutral-bg: var(--neutral-100);
+  --status-neutral-fg: var(--neutral-700);
+  --status-info-bg: var(--info-100);
+  --status-info-border: var(--info-500);
+  --status-info-fg: var(--info-700);
+  --status-success-bg: var(--success-100);
+  --status-success-fg: var(--success-700);
+  --status-warning-bg: var(--warning-100);
+  --status-warning-border: var(--warning-500);
+  --status-warning-fg: var(--warning-700);
+  --status-danger-bg: var(--danger-100);
+  --status-danger-fg: var(--danger-700);
+  --focus-shadow: 0 0 0 2px var(--neutral-0), 0 0 0 4px var(--brand-500);
+
+  /* Sizes */
+  --space-025: 2px;
+  --space-05: 4px;
+  --space-1: 8px;
+  --space-15: 12px;
+  --space-2: 16px;
+  --space-25: 20px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-8: 64px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --control-padding-x: 16px;
+  --tap-target-min: 44px;
+
+  /* Type: weight size / line-height family */
+  --text-body: 400 1rem / 1.625rem var(--font-sans);
+  --text-body-sm: 400 0.875rem / 1.375rem var(--font-sans);
+  --text-caption: 500 0.75rem / 1.125rem var(--font-sans);
+  --text-label: 600 0.875rem / 1.25rem var(--font-sans);
+  --text-heading-sm: 600 1.125rem / 1.625rem var(--font-sans);
+  --text-heading-md: 600 1.3125rem / 1.875rem var(--font-sans);
+  --text-heading-lg: 700 1.625rem / 2.125rem var(--font-sans);
+  --text-mono: 500 0.875rem / 1.25rem var(--font-mono);
+}

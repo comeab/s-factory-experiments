@@ -1,0 +1,42 @@
+name: Issue freshness
+
+# A work issue is written in planning and built days later, while other work merges and decisions
+# close. Every morning, and whenever a decision closes, this labels the ready issues whose text may no
+# longer hold with labels.needsRefresh and says why in one comment, which it keeps up to date.
+#
+# Adopting it: put the name of labels.decision in the `if:` below, and the repository's Node version in
+# setup-node (a .nvmrc, or node-version: 22). It runs on the default branch, `main`.
+on:
+  schedule:
+    - cron: "0 4 * * 1-5"
+  issues:
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: issue-freshness
+
+jobs:
+  mark:
+    name: Mark the issues to check
+    if: github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'decision')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          # It looks for what changed in the files an issue names.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Mark the issues to check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/factory/issue-freshness.mjs --mark
