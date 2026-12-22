@@ -123,7 +123,7 @@ const WORKERS = {
   done: [{ id: "analyst", x: 96, y: 28, size: 50 }],
 };
 
-const copy = {
+export const copy = {
   name: "Assembly line",
   floor: "The factory floor, from receiving to the warehouse. Scroll sideways to see all of it.",
   crates: "Jobs on the floor",
@@ -159,7 +159,7 @@ const copy = {
   },
 };
 
-const SAYS = {
+export const SAYS = {
   intake: (n) => `#${n} arrives at Receiving.`,
   plan: (n) => `Drawing office takes #${n}.`,
   build: (n, round, limit) =>

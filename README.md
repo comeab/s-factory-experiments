@@ -30,7 +30,7 @@ merged             by a person
 A round is one pass of build, gate and review; after three the job goes to the developer. A live dashboard
 on <http://127.0.0.1:4700> shows every job as a card on a board, takes the developer's answers, and maps
 the product's requirements. Each developer picks its look in the header: the classic board, or the same jobs
-moving across a themed floor (an **assembly line**, a **silent picture**, a **restaurant kitchen**, **mission
+moving across a themed floor (an **assembly line**, flat or **isometric**, a **silent picture**, a **restaurant kitchen**, **mission
 control**, a **pit lane**, a **retro arcade**, a **metro map**, a **post office** or a **medieval guild**),
 with or without the faces of the crew. It shows what each running agent is doing and warns when one looks stuck, notifies the developer when a job needs them, offers an agent's
 questions as choices, draws the planned design and the built one with where they part, takes the analyst's lessons
@@ -56,6 +56,9 @@ The same jobs in every look, as the demo shows them:
 <td><img src="docs/factory/images/metro.webp" alt="The metro map look: a train per job on a transit line" width="300"><br>Metro map</td>
 <td><img src="docs/factory/images/post-office.webp" alt="The post office look: parcels sorted, franked and sent out in the van" width="300"><br>Post office</td>
 <td><img src="docs/factory/images/guild.webp" alt="The medieval guild look: scrolls drafted, forged and sealed in wax" width="300"><br>Medieval guild</td>
+</tr>
+<tr>
+<td colspan="3"><img src="docs/factory/images/isometric.webp" alt="The assembly line in isometric: machines along the back wall with their crew, crates of different sizes on the belt, a rework belt behind it, and the jobs that need the developer on red pallets at the front" width="912"><br>Assembly line, isometric</td>
 </tr>
 </table>
 

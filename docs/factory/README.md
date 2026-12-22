@@ -192,6 +192,11 @@ The header chooses the dashboard's look, for this browser:
   that glides along a conveyor belt. A job that waits on the developer is pulled off the line onto a red
   pallet and its station's andon lamp flashes; rework runs back on a belt of its own, and the shift log
   tells the latest moves.
+- **Assembly line, isometric**: the same floor seen from above and turned, in depth. The machines
+  stand along the back wall with their crew in front; the rework belt runs behind the main one; a job
+  that waits on the developer is pulled off to a red pallet at the front, nearest the eye. A crate is
+  larger for a job that has written more, and crates that queue at a stop pile up into a stack. The
+  drawing scales to the page, so it suits a screen on a wall.
 - **Silent picture**: the same floor in black and white, of giant gears, told in intertitles. A worker
   whose job needs rescuing is caught in the works until someone answers.
 - **Restaurant kitchen**: order tickets from the printer to the stove, the chef's tasting and the pass;
@@ -214,7 +219,8 @@ The header chooses the dashboard's look, for this browser:
 Under a themed floor, the jobs that wait on the developer keep their cards, to answer them on. The
 project's default is `dashboard` in `factory.config.mjs`; `?theme=` and `?faces=` in the address win over
 both, for a link or a screen on a wall. A theme is a stylesheet over `tokens.css`, and may draw the board
-as a scene on the shared floor of `dashboard/scenes/floor.js`: `dashboard/themes.js` lists them. `FACTORY_DEMO=1 node scripts/factory/dashboard.mjs` shows the
+as a scene on the shared floor of `dashboard/scenes/floor.js` (the isometric one draws its own, from
+`dashboard/scenes/iso.js`): `dashboard/themes.js` lists them. `FACTORY_DEMO=1 node scripts/factory/dashboard.mjs` shows the
 dashboard with made-up jobs that move along the line, and keeps no answer.
 
 Tokens are counted from the transcripts Claude Code keeps of each agent. The session that runs the

@@ -1,0 +1,228 @@
+/* The assembly line, isometric: the page of the assembly line, and its floor drawn in depth by
+   scenes/isometric.js. The floor's drawing scales to the page's width; the crates and the crew stand
+   over it in its units, --u, one pixel of the drawing at its natural size. */
+@import url("/themes/assembly-line.css");
+@import url("/scenes/floor.css");
+
+.scene.iso .floor-scroll {
+  background: linear-gradient(#e9e6df, #d8d4cb);
+}
+.iso-floor {
+  position: relative;
+  width: max(100%, 1000px);
+  aspect-ratio: var(--ratio);
+  container-type: inline-size;
+}
+.iso-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.iso-art .block polygon {
+  stroke: rgb(35 38 45 / 0.55);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+.iso-art .sign-text,
+.iso-art .stencil {
+  font-family: var(--font-stencil, inherit);
+  letter-spacing: 0.06em;
+}
+.iso-art .sign-text {
+  fill: #f2c230;
+}
+
+/* The andon lamps, and the board that turns red when a job there needs the developer. */
+.iso-station .lamp {
+  fill: #555;
+  stroke: rgb(0 0 0 / 0.5);
+}
+.iso-station.lamp-work .lamp {
+  fill: #3fb950;
+}
+.iso-station.lamp-wait .lamp {
+  fill: #f2b33d;
+}
+.iso-station.lamp-alarm .lamp {
+  fill: #e5534b;
+  animation: iso-alarm 0.9s steps(2, jump-none) infinite;
+}
+.iso-station.lamp-alarm .board polygon {
+  fill: #7a1d18;
+}
+@keyframes iso-alarm {
+  50% {
+    fill: #7a1d18;
+  }
+}
+
+/* Machines that move only while they work. */
+.iso-station:not(.busy) .spark,
+.iso-station:not(.busy) .scan {
+  display: none;
+}
+.iso-station .beam {
+  opacity: 0.12;
+}
+.iso-station.busy .beam {
+  opacity: 0.26;
+}
+.iso-station.busy .spark {
+  animation: iso-spark 0.35s steps(2, jump-none) infinite;
+}
+@keyframes iso-spark {
+  50% {
+    opacity: 0.2;
+  }
+}
+.iso-station.busy .scan {
+  animation: iso-scan 1.6s ease-in-out infinite alternate;
+}
+@keyframes iso-scan {
+  to {
+    transform: translateY(80px);
+  }
+}
+.iso-station.busy .stamper:nth-child(odd of .stamper) {
+  animation: iso-stamp 1.3s ease-in infinite;
+}
+.iso-station.busy .stamper:nth-child(even of .stamper) {
+  animation: iso-stamp 1.3s 0.65s ease-in infinite;
+}
+@keyframes iso-stamp {
+  40% {
+    transform: translateY(-6px);
+  }
+  55% {
+    transform: translateY(1px);
+  }
+}
+.iso-station.busy .loupe {
+  animation: iso-loupe 3s ease-in-out infinite;
+}
+@keyframes iso-loupe {
+  50% {
+    translate: -26px 6px;
+  }
+}
+.iso-station .kart {
+  transform-origin: 0 0;
+}
+.iso-station.busy .kart {
+  animation: iso-lap 3.2s linear infinite;
+}
+@keyframes iso-lap {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The belts run while a job is worked on; the rework belt, back towards welding, while one is reworked. */
+.scene.iso.running .run:not(.back) {
+  animation: iso-belt 1.2s linear infinite;
+}
+.scene.iso .rework:not(.busy) + g .run {
+  opacity: 0.4;
+}
+.scene.iso .rework.busy + g .run.back {
+  animation: iso-belt-back 1.2s linear infinite;
+}
+@keyframes iso-belt {
+  to {
+    transform: translateX(28px);
+  }
+}
+@keyframes iso-belt-back {
+  to {
+    transform: translateX(-28px);
+  }
+}
+.iso-art .belt-words {
+  fill: #fff;
+  paint-order: stroke;
+  stroke: #b5440a;
+  stroke-width: 2.5px;
+}
+.iso-art .bin .block polygon:first-child,
+.iso-art .bin polygon:first-child {
+  fill: #2b303a;
+}
+
+/* The crew: a face over each body. */
+.iso-worker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--ws);
+  height: var(--ws);
+  translate: var(--wx) var(--wy);
+}
+.iso-worker svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Crates in depth: cardboard, lit from above. */
+.scene.iso .crate .box {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  display: block;
+}
+.scene.iso .crate .box svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.scene.iso .crate polygon {
+  stroke: #7a5530;
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+.scene.iso .crate .top {
+  fill: #e4b97f;
+}
+.scene.iso .crate .front {
+  fill: #c99359;
+}
+.scene.iso .crate .side {
+  fill: #a8763f;
+}
+.scene.iso .crate .tape {
+  fill: rgb(255 255 255 / 0.4);
+  stroke: none;
+}
+.scene.iso .crate text {
+  fill: #3b2a14;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+.scene.iso .crate.stage-handed-over polygon {
+  stroke: #3a7cc4;
+  stroke-width: 1.6;
+}
+.scene.iso .crate.conflicts polygon {
+  stroke: #e5534b;
+}
+.scene.iso .crate.lane-aside polygon {
+  stroke: #a12626;
+  stroke-width: 1.4;
+}
+.scene.iso .crate .stamp {
+  top: -6px;
+  right: -12px;
+}
+.scene.iso .crate:has(a:hover, a:focus-visible) {
+  z-index: 100000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iso-art *,
+  .iso-crew * {
+    animation: none !important;
+  }
+}

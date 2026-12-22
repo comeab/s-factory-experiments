@@ -1,5 +1,6 @@
 /* The assembly line: concrete floor, safety yellow and black, stencilled signs. It restyles the whole
-   page through the names of tokens.css, and paints the floor of scenes/floor.css. */
+   page through the names of tokens.css, and paints the floor of scenes/floor.css. The isometric floor
+   (themes/isometric.css) wears the same page. */
 @import url("/scenes/floor.css");
 
 @font-face {
@@ -11,7 +12,7 @@
     format("woff2");
 }
 
-:root[data-look="assembly-line"] {
+:root:is([data-look="assembly-line"], [data-look="isometric"]) {
   --font-stencil: "Saira Stencil One", "Arial Narrow", sans-serif;
   --neutral-0: #ffffff;
   --neutral-50: #ebe8e1;
@@ -39,37 +40,37 @@
 }
 
 /* Hazard stripes under the header. */
-:root[data-look="assembly-line"] header {
+:root:is([data-look="assembly-line"], [data-look="isometric"]) header {
   border-bottom: 8px solid transparent;
   border-image: repeating-linear-gradient(-45deg, #f2c230 0 12px, #23262d 12px 24px) 8;
 }
-:root[data-look="assembly-line"] h1 {
+:root:is([data-look="assembly-line"], [data-look="isometric"]) h1 {
   font-family: var(--font-stencil);
   font-weight: 400;
   letter-spacing: 0.04em;
 }
 
-[data-look="assembly-line"] .shift .figure {
+:is([data-look="assembly-line"], [data-look="isometric"]) .shift .figure {
   border-left: 4px solid #f2c230;
   font-variant-numeric: tabular-nums;
 }
-[data-look="assembly-line"] .shift dd {
+:is([data-look="assembly-line"], [data-look="isometric"]) .shift dd {
   font-family: var(--font-stencil);
   font-weight: 400;
 }
-[data-look="assembly-line"] .shift .figure.alarm {
+:is([data-look="assembly-line"], [data-look="isometric"]) .shift .figure.alarm {
   border-left-color: #e5534b;
   color: #ffb3ad;
 }
 
 /* Concrete, with the painted walkway at the floor's foot. */
-[data-look="assembly-line"] .floor {
+:is([data-look="assembly-line"], [data-look="isometric"]) .floor {
   background:
     linear-gradient(transparent calc(100% - 10px), #f2c230 calc(100% - 10px) calc(100% - 6px), transparent calc(100% - 6px)),
     radial-gradient(circle at 20% 30%, rgb(0 0 0 / 0.04) 0 2px, transparent 3px) 0 0 / 23px 19px,
     radial-gradient(circle at 70% 60%, rgb(255 255 255 / 0.25) 0 1px, transparent 2px) 0 0 / 17px 29px;
 }
-[data-look="assembly-line"] .station .sign {
+:is([data-look="assembly-line"], [data-look="isometric"]) .station .sign {
   margin-inline: 6px;
   border-radius: var(--radius-sm);
   background: #23262d;
@@ -78,16 +79,16 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-[data-look="assembly-line"] .art .stencil {
+:is([data-look="assembly-line"], [data-look="isometric"]) .art .stencil {
   font-family: var(--font-stencil);
 }
 
 /* Machines that move only while they work. */
-[data-look="assembly-line"] .station:not(.busy) .sparks,
-[data-look="assembly-line"] .station:not(.busy) .scanline {
+:is([data-look="assembly-line"], [data-look="isometric"]) .station:not(.busy) .sparks,
+:is([data-look="assembly-line"], [data-look="isometric"]) .station:not(.busy) .scanline {
   display: none;
 }
-[data-look="assembly-line"] .busy .sparks {
+:is([data-look="assembly-line"], [data-look="isometric"]) .busy .sparks {
   animation: sparks 0.35s steps(2, jump-none) infinite;
 }
 @keyframes sparks {
@@ -95,10 +96,10 @@
     opacity: 0.2;
   }
 }
-[data-look="assembly-line"] .arm {
+:is([data-look="assembly-line"], [data-look="isometric"]) .arm {
   transform-origin: 129px 120px;
 }
-[data-look="assembly-line"] .busy .arm {
+:is([data-look="assembly-line"], [data-look="isometric"]) .busy .arm {
   animation: weld 2.4s ease-in-out infinite;
 }
 @keyframes weld {
@@ -106,7 +107,7 @@
     transform: rotate(-5deg);
   }
 }
-[data-look="assembly-line"] .busy .scanline {
+:is([data-look="assembly-line"], [data-look="isometric"]) .busy .scanline {
   animation: scan 1.6s ease-in-out infinite alternate;
 }
 @keyframes scan {
@@ -114,13 +115,13 @@
     transform: translateY(104px);
   }
 }
-[data-look="assembly-line"] .busy .beam {
+:is([data-look="assembly-line"], [data-look="isometric"]) .busy .beam {
   opacity: 0.28;
 }
-[data-look="assembly-line"] .busy .stamp:nth-child(odd of .stamp) {
+:is([data-look="assembly-line"], [data-look="isometric"]) .busy .stamp:nth-child(odd of .stamp) {
   animation: stamp 1.3s ease-in infinite;
 }
-[data-look="assembly-line"] .busy .stamp:nth-child(even of .stamp) {
+:is([data-look="assembly-line"], [data-look="isometric"]) .busy .stamp:nth-child(even of .stamp) {
   animation: stamp 1.3s 0.65s ease-in infinite;
 }
 @keyframes stamp {
@@ -131,7 +132,7 @@
     transform: translateY(2px);
   }
 }
-[data-look="assembly-line"] .busy .lens {
+:is([data-look="assembly-line"], [data-look="isometric"]) .busy .lens {
   animation: lens 3s ease-in-out infinite;
 }
 @keyframes lens {
@@ -139,10 +140,10 @@
     transform: translate(-30px, 8px);
   }
 }
-[data-look="assembly-line"] .car {
+:is([data-look="assembly-line"], [data-look="isometric"]) .car {
   transform-origin: 100px 84px;
 }
-[data-look="assembly-line"] .busy .car {
+:is([data-look="assembly-line"], [data-look="isometric"]) .busy .car {
   animation: lap 3.2s linear infinite;
 }
 @keyframes lap {
@@ -150,42 +151,42 @@
     transform: rotate(360deg);
   }
 }
-[data-look="assembly-line"] .lamp-alarm .sign {
+:is([data-look="assembly-line"], [data-look="isometric"]) .lamp-alarm .sign {
   background: #7a1d18;
   color: #fff;
 }
 
 /* The belts, the pallet for jobs pulled off the line, and the scrap bin. */
-[data-look="assembly-line"] .belt {
+:is([data-look="assembly-line"], [data-look="isometric"]) .belt {
   --belt-a: #4a5262;
   --belt-b: #343a46;
   box-shadow: 0 4px 0 #23262d;
 }
-[data-look="assembly-line"] .return span {
+:is([data-look="assembly-line"], [data-look="isometric"]) .return span {
   color: #b5440a;
   font-weight: 700;
 }
-[data-look="assembly-line"] .pallet {
+:is([data-look="assembly-line"], [data-look="isometric"]) .pallet {
   border: 2px dashed #e5534b;
   background: repeating-linear-gradient(-45deg, rgb(229 83 75 / 0.18) 0 8px, transparent 8px 16px);
 }
-[data-look="assembly-line"] .pallet span {
+:is([data-look="assembly-line"], [data-look="isometric"]) .pallet span {
   color: #a12626;
   font-weight: 700;
 }
-[data-look="assembly-line"] .scrap-bin {
+:is([data-look="assembly-line"], [data-look="isometric"]) .scrap-bin {
   border: 2px solid #3b4252;
   border-top-width: 6px;
   background: #6b7385;
 }
-[data-look="assembly-line"] .scrap-bin span,
-[data-look="assembly-line"] .more-shipped {
+:is([data-look="assembly-line"], [data-look="isometric"]) .scrap-bin span,
+:is([data-look="assembly-line"], [data-look="isometric"]) .more-shipped {
   color: #3b4252;
   font-weight: 600;
 }
 
 /* Cardboard crates, taped. */
-[data-look="assembly-line"] .crate .box {
+:is([data-look="assembly-line"], [data-look="isometric"]) .crate .box {
   border: 1.5px solid #7a5530;
   border-radius: 2px;
   background:
@@ -194,51 +195,51 @@
   color: #3b2a14;
   box-shadow: 0 2px 0 rgb(0 0 0 / 0.25);
 }
-[data-look="assembly-line"] .crate .stamp {
+:is([data-look="assembly-line"], [data-look="isometric"]) .crate .stamp {
   border: 1.5px solid #a12626;
   background: #fff;
   color: #a12626;
   font-weight: 700;
 }
-[data-look="assembly-line"] .crate .bubble {
+:is([data-look="assembly-line"], [data-look="isometric"]) .crate .bubble {
   border: 2px solid #23262d;
   background: #e5534b;
   color: #fff;
 }
-[data-look="assembly-line"] .crate.stage-needs-info .bubble {
+:is([data-look="assembly-line"], [data-look="isometric"]) .crate.stage-needs-info .bubble {
   background: #f2c230;
   color: #23262d;
 }
-[data-look="assembly-line"] .crate.stage-handed-over .box {
+:is([data-look="assembly-line"], [data-look="isometric"]) .crate.stage-handed-over .box {
   outline: 2px solid #3a7cc4;
   outline-offset: 2px;
 }
-[data-look="assembly-line"] .crate.conflicts .box {
+:is([data-look="assembly-line"], [data-look="isometric"]) .crate.conflicts .box {
   outline-color: #e5534b;
 }
-[data-look="assembly-line"] .crate .tip {
+:is([data-look="assembly-line"], [data-look="isometric"]) .crate .tip {
   background: #23262d;
   color: #fff;
 }
-[data-look="assembly-line"] .crate a:focus-visible {
+:is([data-look="assembly-line"], [data-look="isometric"]) .crate a:focus-visible {
   outline: 3px solid #e8590c;
   outline-offset: 3px;
 }
 
 /* The shift log: an LED board. */
-[data-look="assembly-line"] .ticker {
+:is([data-look="assembly-line"], [data-look="isometric"]) .ticker {
   background: #14161a;
   color: #ffb000;
   font: 500 0.875rem / 1.25rem var(--font-mono);
   text-shadow: 0 0 6px rgb(255 176 0 / 0.6);
 }
-[data-look="assembly-line"] .ticker h2 {
+:is([data-look="assembly-line"], [data-look="isometric"]) .ticker h2 {
   color: #f2c230;
   font-family: var(--font-stencil);
   font-weight: 400;
   text-transform: uppercase;
 }
 
-[data-look="assembly-line"] .tray h2 {
+:is([data-look="assembly-line"], [data-look="isometric"]) .tray h2 {
   font: 400 1.25rem / 1.75rem var(--font-stencil);
 }

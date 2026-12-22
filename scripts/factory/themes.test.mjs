@@ -7,6 +7,7 @@ import { crewMoods, faceFor, moodOf } from "./dashboard/crew.js";
 import { HAT_NAMES, faceSvg } from "./dashboard/faces.js";
 import { lamps, placeJobs, shift, stopOf } from "./dashboard/line.js";
 import { THEMES, chooseFaces, chooseTheme } from "./dashboard/themes.js";
+import { crateBox, crateSize, crateSpots, nearness, PLAN, project, viewBox } from "./dashboard/scenes/iso.js";
 import { pageFile } from "./dashboard.mjs";
 import { demoJobs } from "./demo.mjs";
 
@@ -147,6 +148,38 @@ test("the demo's jobs all find a place on the floor, at any moment", () => {
     const jobs = demoJobs(NOW + step);
     const { placed, hidden } = placeJobs(jobs);
     assert.equal(placed.length + hidden.shipped + hidden.scrap, jobs.length);
+  }
+});
+
+test("the isometric floor: a queue piles up, heavy jobs are larger, and every crate is in the picture", () => {
+  const queue = [1, 2, 3, 4, 5].map((issue) =>
+    job(issue, "review", { tokens: { written: issue === 5 ? 400_000 : 0 }, history: [{ stage: "review", at: ago(10 - issue) }] }),
+  );
+  const spots = crateSpots(placeJobs(queue).placed);
+  assert.equal(crateSize(queue[0]), 22);
+  assert.equal(crateSize(queue[4]), 32);
+  // Three side by side on the belt; the fourth and fifth on top of the first two.
+  const on = (issue) => spots.find((spot) => spot.place.job.issue === issue);
+  assert.deepEqual([1, 2, 3].map((issue) => on(issue).z), [PLAN.beltTop, PLAN.beltTop, PLAN.beltTop]);
+  assert.equal(on(4).x, on(1).x);
+  assert.equal(on(4).z, PLAN.beltTop + on(1).size);
+  assert.equal(on(5).level, 1);
+  // What stands higher, or nearer, is drawn over what it hides.
+  const box = viewBox();
+  assert.ok(crateBox(on(4), box).order > crateBox(on(1), box).order);
+  assert.ok(nearness(0, 100) > nearness(0, 0) && nearness(100, 0) > nearness(0, 0));
+  assert.deepEqual(project(0, 0, 10), [0, -9]);
+
+  // The pulled-off jobs stand in front of the belt, on their pallet.
+  const asking = crateSpots(placeJobs([job(9, "needs-info", { history: [{ stage: "plan", at: ago(3) }, { stage: "needs-info", at: ago(2) }] })]).placed);
+  assert.ok(asking[0].y >= PLAN.pallet[0] && asking[0].y + asking[0].size <= PLAN.pallet[1]);
+
+  for (const step of [0, 30_000, 91_000]) {
+    const { placed } = placeJobs(demoJobs(NOW + step));
+    for (const spot of crateSpots(placed)) {
+      const { left, top, width, height } = crateBox(spot, box);
+      assert.ok(left >= 0 && top >= 0 && left + width <= box[2] && top + height <= box[3], `#${spot.place.job.issue}`);
+    }
   }
 });
 

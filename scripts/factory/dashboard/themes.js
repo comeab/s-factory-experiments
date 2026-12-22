@@ -18,6 +18,7 @@ const floorTheme = (id, name, hat) => ({
 export const THEMES = [
   { id: "classic", name: "Classic board" },
   floorTheme("assembly-line", "Assembly line"),
+  floorTheme("isometric", "Assembly line, isometric"),
   floorTheme("silent-picture", "Silent picture", "bowler"),
   floorTheme("kitchen", "Restaurant kitchen", "toque"),
   floorTheme("mission-control", "Mission control", "headset"),

@@ -27,7 +27,7 @@ export { html, nothing, svg };
  * writes a style attribute on its first render, which the dashboard's Content-Security-Policy refuses;
  * setting each property through the element's style object is allowed.
  */
-const vars = directive(
+export const vars = directive(
   class extends Directive {
     render() {
       return noChange;
@@ -86,7 +86,7 @@ function spot({ stop, lane, slot, count }) {
 }
 
 /** What a crate says to a screen reader: the job, where it is, and whose move it is. */
-function said(job, stop, copy) {
+export function said(job, stop, copy) {
   const where = copy.stops[stop];
   const round = job.round > 0 && !["delivered", "dropped"].includes(job.stage)
     ? `, round ${job.round} of ${job.roundLimit}`
@@ -178,7 +178,7 @@ function stopsNow(jobs, placed) {
   );
 }
 
-function stats(jobs, now, copy) {
+export function stats(jobs, now, copy) {
   const counts = shift(jobs, now);
   const figures = [
     ["running", counts.running],
@@ -198,7 +198,7 @@ function stats(jobs, now, copy) {
   </dl>`;
 }
 
-function ticker(jobs, theme) {
+export function ticker(jobs, theme) {
   const told = events(jobs, 10).map((event) => theme.say(event));
   if (told.length === 0) told.push(theme.copy.quiet);
   const items = (hidden) =>
